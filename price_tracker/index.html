@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>筆電 #2 追蹤與評分系統 — 一頁總控台 (v2.8)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- __INITIAL_INDEX_DATA_SLOT__ -->
+  <style>
+    body { font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">v2.8</span>
+          <span id="liveBadge" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">已載入最新追蹤結果</span>
+        </div>
+        <h1 class="mt-1.5 text-xl sm:text-2xl font-bold text-slate-900">筆電 #2 追蹤與通用比價評分 — 總控台</h1>
+        <p class="mt-0.5 text-xs sm:text-sm text-slate-500">不用記 29 個檔案名稱：平常只需要從這一頁看今日結論，點按鈕進儀表板或評分器。</p>
+      </div>
+      <div class="text-right text-xs text-slate-500">
+        <div id="runDateLabel">資料日期：基準示範</div>
+        <div id="builtAtLabel" class="font-mono text-[11px] text-slate-400">-</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Placeholder Readiness Notice (v2.8) -->
+    <section id="placeholderNotice" class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <strong>上線前提醒：</strong>目前清單仍有 <span id="placeholderCountNum" class="font-bold">0</span> 筆範例網址（<code>EXAMPLE-*</code>）。
+        請於 <code>laptops_template.csv</code> 替換為真實賣場連結，再用 <code>python run_daily_local.py --doctor -i laptops_template.csv</code> 確認就緒。
+      </div>
+    </section>
+
+    <!-- Today's Decision Banner -->
+    <section class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-emerald-400">今日一句話結論</div>
+          <h2 id="decisionHeadline" class="text-lg sm:text-xl font-bold leading-snug">載入中…</h2>
+          <p id="decisionSubtext" class="text-xs sm:text-sm text-slate-300"></p>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5 text-center shrink-0">
+          <div class="bg-white/10 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-slate-300">放行先導卡</div>
+            <div id="statCompiled" class="text-xl font-bold text-emerald-300 tabular-nums">-</div>
+          </div>
+          <div class="bg-white/10 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-slate-300">閘道阻擋</div>
+            <div id="statBlocked" class="text-xl font-bold text-rose-300 tabular-nums">-</div>
+          </div>
+          <div class="bg-white/10 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-slate-300">新增警示</div>
+            <div id="statAlerts" class="text-xl font-bold text-amber-300 tabular-nums">-</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Entry Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <a id="linkDashboard" href="pilot_dashboard.html"
+        class="group bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-indigo-400 hover:shadow transition flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">看價格與趨勢</span>
+          <span class="text-slate-400 group-hover:text-indigo-600 transition">↗</span>
+        </div>
+        <h3 class="text-base font-bold text-slate-900 mt-1">階段二先導卡與 ATL 儀表板</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">看通過閘道的合規筆電實付淨價（排除 P 幣）、歷史最低價走勢圖、警示中心與被攔截的客製機／停售賣場。</p>
+      </a>
+
+      <a id="linkScorer" href="scorer_app.html"
+        class="group bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-emerald-400 hover:shadow transition flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">做加權評分</span>
+          <span class="text-slate-400 group-hover:text-emerald-600 transition">↗</span>
+        </div>
+        <h3 class="text-base font-bold text-slate-900 mt-1">R1–R5 通用比價評分器</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">一鍵比較筆電 #2 候選機或台加機票方案，權重自動正規化至總和 100，自動排出總分名次與榜首差。</p>
+      </a>
+
+      <a id="linkPackager" href="handoff_packager.html"
+        class="group bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-amber-400 hover:shadow transition flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold">驗收與備份</span>
+          <span class="text-slate-400 group-hover:text-amber-600 transition">↗</span>
+        </div>
+        <h3 class="text-base font-bold text-slate-900 mt-1">Web Crypto 總交付打包器</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">在瀏覽器端即時校驗全套正式檔的 SHA-256 指紋，並可單檔或批次下載完整交接包。</p>
+      </a>
+    </section>
+
+    <!-- Best Active Cards Snapshot -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">目前放行之合規候選機速覽（已排除 P 幣、客製機與停售頁）</h3>
+        <span class="text-xs text-slate-400">白名單：16IMH10 · 16AKP10 · ThinkBook16G8 · OmniBook3_16</span>
+      </div>
+      <div id="cardsPreviewWrap" class="divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- Plain-Language 3-File Daily Workflow -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <h3 class="text-sm font-bold text-slate-900 mb-3">平常你只需要碰這 3 個檔案（其他都是底層自動零件）</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
+          <div class="font-bold text-slate-900">1. <code>laptops_template.csv</code></div>
+          <p class="text-slate-600">用 Excel 填寫想追蹤的筆電標價、現折、折價券與網址（P 幣欄會自動忽略）。</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
+          <div class="font-bold text-slate-900">2. <code>run_daily.bat</code></div>
+          <p class="text-slate-600">雙擊執行就會自動跑完查價、阻擋異常賣場、算歷史低價與防洗版警示。</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
+          <div class="font-bold text-slate-900">3. <code>daily_run\latest\index_live.html</code></div>
+          <p class="text-slate-600">跑完自動開啟的這一頁總控台，直接看結論並一鍵切換儀表板或評分器。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const DEFAULT_DATA = {
+      is_live: false,
+      run_date: '基準示範',
+      built_at: '2026-11-28 (示範資料)',
+      summary: { compiled_count: 2, blocked_count: 2, alert_count: 2, suppressed_alert_count: 0 },
+      links: {
+        dashboard: 'pilot_dashboard.html',
+        scorer: 'scorer_app.html',
+        packager: 'handoff_packager.html'
+      },
+      cards: [
+        { model_code: '16IMH10', channel: 'PChome', cpu: 'U5-225H', ram_gb: 16, ssd_tb: '1', panel_gamut: '100sRGB', net_price: 29900, url: 'https://24h.pchome.com.tw/prod/EXAMPLE-16IMH10' },
+        { model_code: '16AKP10', channel: 'momo', cpu: 'R7-AI350', ram_gb: 24, ssd_tb: '1', panel_gamut: '100sRGB', net_price: 31900, url: 'https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=EXAMPLE16AKP10' }
+      ],
+      alerts: []
+    };
+
+    const data = window.__INITIAL_INDEX_DATA__ || DEFAULT_DATA;
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    if (data.is_live) {
+      document.getElementById('liveBadge').classList.remove('hidden');
+    }
+    const phCnt = Number(data.placeholder_url_count || 0);
+    if (phCnt > 0) {
+      document.getElementById('placeholderCountNum').textContent = String(phCnt);
+      document.getElementById('placeholderNotice').classList.remove('hidden');
+    }
+
+    document.getElementById('runDateLabel').textContent = `資料日期：${data.run_date || '-'}`;
+    document.getElementById('builtAtLabel').textContent = `更新時間：${data.built_at || '-'}`;
+
+    const s = data.summary || {};
+    document.getElementById('statCompiled').textContent = String(s.compiled_count ?? (data.cards || []).length);
+    document.getElementById('statBlocked').textContent = String(s.blocked_count ?? 0);
+    document.getElementById('statAlerts').textContent = String(s.alert_count ?? 0);
+
+    if (data.links) {
+      if (data.links.dashboard) document.getElementById('linkDashboard').href = data.links.dashboard;
+      if (data.links.scorer) document.getElementById('linkScorer').href = data.links.scorer;
+      if (data.links.packager) document.getElementById('linkPackager').href = data.links.packager;
+    }
+
+    const cards = Array.isArray(data.cards) ? [...data.cards].sort((a, b) => (a.net_price || 0) - (b.net_price || 0)) : [];
+    const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+    const targetHit = alerts.find(a => a.type === 'TARGET_PRICE_HIT');
+
+    if (targetHit) {
+      document.getElementById('decisionHeadline').textContent = `已達目標價：${targetHit.model_code} (${targetHit.channel}) 實付淨價 NT$ ${Number(targetHit.net_price).toLocaleString()}`;
+      document.getElementById('decisionSubtext').textContent = targetHit.message;
+    } else if (cards.length > 0) {
+      const best = cards[0];
+      document.getElementById('decisionHeadline').textContent = `目前最低合規淨價：${best.model_code} (${best.channel}) NT$ ${Number(best.net_price).toLocaleString()}`;
+      document.getElementById('decisionSubtext').textContent = `本輪共放行 ${cards.length} 張合規先導卡、阻擋 ${s.blocked_count ?? 0} 筆異常或客製賣場，尚未跌破設定目標價。`;
+    } else {
+      document.getElementById('decisionHeadline').textContent = '目前尚無通過閘道的合規賣場';
+      document.getElementById('decisionSubtext').textContent = '請檢查 laptops_template.csv 或點進儀表板的「閘道阻擋稽核」查看攔截原因。';
+    }
+
+    const wrap = document.getElementById('cardsPreviewWrap');
+    if (cards.length === 0) {
+      wrap.innerHTML = '<div class="p-5 text-sm text-slate-500">目前無放行項目。</div>';
+    } else {
+      wrap.innerHTML = cards.map((c) => `
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <div>
+            <span class="font-bold text-slate-900">${esc(c.model_code)}</span>
+            <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">${esc(c.channel)}</span>
+            <div class="text-xs text-slate-500 mt-0.5">${esc(c.cpu)} / ${c.ram_gb}G / ${esc(c.ssd_tb)}TB · ${esc(c.panel_gamut)}</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-base font-bold text-indigo-700 tabular-nums">NT$ ${Number(c.net_price || 0).toLocaleString()}</span>
+            <a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-slate-700 hover:text-indigo-600 underline">賣場 ↗</a>
+          </div>
+        </div>
+      `).join('');
+    }
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.0",
+  "site_name": "電腦規格查證紀錄（暫名：對號 / 同名不同機）",
+  "contact": "[待填入正式更正聯絡信箱]",
+  "base_url": "",
+  "license": "CC-BY-4.0",
+  "note": "拍板正式名稱、聯絡信箱與自訂網域（例如 https://matchpn.tw）後，直接修改本檔即可，免改 Python 程式碼。CLI 參數 --site-name / --contact / --base-url 優先於本檔。"
+}

@@ -1,0 +1,5 @@
+﻿機型,料號,CPU,RAM_GB,SSD_TB,色域,通路,標價,現折,折價券,P幣回饋_不計入淨價,客製拆封機,保固月數,含稅,狀態,賣場連結
+16IMH10,83JM001KTW,U5-225H,16,1,100sRGB,PChome,30900,500,500,1500,FALSE,24,TRUE,ACTIVE,https://24h.pchome.com.tw/prod/EXAMPLE-16IMH10
+16AKP10,83JR000PTW,R7-AI350,24,1,100sRGB,momo,32900,1000,0,2000,FALSE,24,TRUE,ACTIVE,https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=EXAMPLE16AKP10
+ThinkBook16G8,21SH0012TW,U5-225H,32,1,100sRGB,Shopee,28500,0,0,500,TRUE,24,TRUE,ACTIVE,https://shopee.tw/example-thinkbook16g8-custom
+OmniBook3_16,B73Z6PA,R5-AI340,16,0.5,45NTSC,CoolPC,23900,0,0,0,FALSE,12,TRUE,STALE_LINK,https://www.coolpc.com.tw/example-omnibook3

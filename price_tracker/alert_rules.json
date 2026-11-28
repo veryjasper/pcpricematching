@@ -1,0 +1,14 @@
+{
+  "version": "2.5",
+  "note": "目標價以實付淨價（排除 P 幣／紅利回饋）計算；僅針對通過先導卡閘道之白名單 ACTIVE 機型觸發達標通知。cooldown_days 控制相同警示防洗版冷卻天數（價格變動時自動解除冷卻）。",
+  "cooldown_days": 3,
+  "target_net_prices": {
+    "16IMH10": 29500,
+    "16AKP10": 31000,
+    "ThinkBook16G8": 28000,
+    "OmniBook3_16": 23000
+  },
+  "notify_on_target_hit": true,
+  "notify_on_new_atl": true,
+  "notify_on_stale_link": true
+}

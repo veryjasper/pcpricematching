@@ -1,0 +1,78 @@
+<section id="preset-importer" style="border:1px solid #d0d7de; padding:12px; border-radius:8px; max-width:560px;">
+  <h3 style="margin-top:0;">台加機票 R1–R5 權重 JSON 匯入</h3>
+  <input type="file" id="presetFileInput" accept=".json" />
+  <textarea id="presetRawInput" rows="5" style="width:100%; margin-top:8px; font-family:monospace;"
+    placeholder='{"name":"台加線預設","weights":{"R1":35,"R2":25,"R3":20,"R4":10,"R5":10}}'></textarea>
+  <button id="applyPresetBtn" style="margin-top:8px;">驗證並套用權重</button>
+  <div id="presetFeedback" style="margin-top:8px; font-size:0.9rem;"></div>
+</section>
+
+<script>
+const REQUIRED_WEIGHT_KEYS = ['R1', 'R2', 'R3', 'R4', 'R5'];
+
+function validateAndNormalizePreset(presetJson) {
+  if (!presetJson || typeof presetJson !== 'object') {
+    throw new Error('JSON 根結構必須為物件');
+  }
+  const weights = presetJson.weights;
+  if (!weights || typeof weights !== 'object') {
+    throw new Error('缺少 weights 欄位');
+  }
+
+  let total = 0;
+  const rawParsed = {};
+  for (const key of REQUIRED_WEIGHT_KEYS) {
+    const val = Number(weights[key]);
+    if (!Number.isFinite(val) || val < 0) {
+      throw new Error(`欄位 ${key} 數值無效（須為非負數字）`);
+    }
+    rawParsed[key] = val;
+    total += val;
+  }
+  if (total <= 0) throw new Error('R1–R5 權重總和不可為 0');
+
+  const normalized = {};
+  let runningSum = 0;
+  REQUIRED_WEIGHT_KEYS.forEach((key, idx) => {
+    if (idx === REQUIRED_WEIGHT_KEYS.length - 1) {
+      normalized[key] = Number((100 - runningSum).toFixed(2));
+    } else {
+      const val = Number(((rawParsed[key] / total) * 100).toFixed(2));
+      normalized[key] = val;
+      runningSum += val;
+    }
+  });
+
+  return {
+    name: String(presetJson.name || '未命名預設檔'),
+    rawTotal: Number(total.toFixed(2)),
+    weights: normalized,
+    wasNormalized: Math.abs(total - 100) > 0.001
+  };
+}
+
+document.getElementById('presetFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  document.getElementById('presetRawInput').value = await file.text();
+});
+
+document.getElementById('applyPresetBtn').addEventListener('click', () => {
+  const feedback = document.getElementById('presetFeedback');
+  try {
+    const parsed = JSON.parse(document.getElementById('presetRawInput').value);
+    const result = validateAndNormalizePreset(parsed);
+    const summary = Object.entries(result.weights).map(([k, v]) => `${k}: ${v}%`).join(' | ');
+
+    feedback.style.color = result.wasNormalized ? '#9a6700' : '#1a7f37';
+    feedback.textContent = result.wasNormalized
+      ? `已套用「${result.name}」（原總和 ${result.rawTotal}，已自動正規化至 100%）→ ${summary}`
+      : `已套用「${result.name}」→ ${summary}`;
+
+    window.dispatchEvent(new CustomEvent('presetApplied', { detail: result }));
+  } catch (err) {
+    feedback.style.color = '#cf222e';
+    feedback.textContent = `匯入失敗：${err.message}`;
+  }
+});
+</script>

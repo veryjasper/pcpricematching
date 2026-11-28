@@ -1,0 +1,21 @@
+# 本機截圖與證據原始檔（依專案規範留存本機備查，不上傳公開儲存庫）
+screenshots_*/
+evidence_out/
+health_out/
+build_out*/
+dist/
+
+# Python 與系統暫存檔
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+
+# 個人資料與執行結果（不上傳）
+daily_run/
+price_history*.jsonl
+alert_state.json
+*.png
+*.zip
+**/data_*.json
+**/*複核卡*.md

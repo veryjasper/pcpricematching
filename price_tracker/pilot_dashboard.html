@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>階段二 3C 先導卡、警示中心與歷史趨勢儀表板（v2.5）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- __INITIAL_DASHBOARD_DATA_SLOT__ -->
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
+          v2.5
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">階段二 3C 先導卡、警示中心與歷史趨勢儀表板</h1>
+            <span id="hydrationBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">已自動載入最新追蹤資料</span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">對接 run_daily_local.py、pipeline_orchestrator.py、history_tracker.py 與 alert_dispatcher.py ｜ 白名單、無 P 幣淨價與 ATL 追蹤</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <label class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 cursor-pointer transition shadow-sm">
+          匯入 dashboard_bundle.json
+          <input id="bundleFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <label class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 cursor-pointer transition shadow-sm">
+          匯入 price_trends.json
+          <input id="trendsFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <label class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs sm:text-sm font-semibold hover:bg-amber-700 cursor-pointer transition shadow-sm">
+          匯入 alerts_out.json
+          <input id="alertsFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btnDownloadPilotHtml" type="button"
+          class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 transition">
+          下載 pilot_cards.html
+        </button>
+        <button id="btnResetDemo" type="button"
+          class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 text-xs sm:text-sm font-medium hover:bg-slate-50 transition">
+          還原基準樣本
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- KPI Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">放行先導卡（ACTIVE 合規）</div>
+        <div id="kpiPassed" class="mt-1 text-2xl font-bold text-emerald-700 tabular-nums">0</div>
+        <div id="kpiBuiltAt" class="mt-0.5 text-[11px] text-slate-400 truncate">-</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">閘道阻擋（客製／STALE）</div>
+        <div id="kpiBlocked" class="mt-1 text-2xl font-bold text-rose-700 tabular-nums">0</div>
+        <div class="mt-0.5 text-[11px] text-slate-500">嚴格禁止進入先導卡與 ATL</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">跨輪次價差／規格異動</div>
+        <div id="kpiDiff" class="mt-1 text-2xl font-bold text-indigo-700 tabular-nums">0</div>
+        <div class="mt-0.5 text-[11px] text-slate-500">來源：diff_report.json</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">歷史最低價（ATL）序列</div>
+        <div id="kpiAtlCount" class="mt-1 text-2xl font-bold text-amber-700 tabular-nums">2</div>
+        <div class="mt-0.5 text-[11px] text-slate-500 truncate">16IMH10 · 16AKP10 · ThinkBook16G8 · OmniBook3_16</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm col-span-2 lg:col-span-1">
+        <div class="text-xs text-slate-500 font-medium">達標／新低／停售警示</div>
+        <div id="kpiAlerts" class="mt-1 text-2xl font-bold text-violet-700 tabular-nums">0</div>
+        <div class="mt-0.5 text-[11px] text-slate-500">來源：alerts_out.json</div>
+      </div>
+    </section>
+
+    <!-- View Tabs -->
+    <section class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex flex-wrap bg-slate-200/70 p-1 rounded-xl gap-1" role="tablist">
+        <button id="viewCardsBtn" type="button" role="tab" aria-selected="true"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-700 shadow-sm transition">
+          先導卡預覽（放行）
+        </button>
+        <button id="viewTrendsBtn" type="button" role="tab" aria-selected="false"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          歷史淨價趨勢 (ATL)
+        </button>
+        <button id="viewAlertsBtn" type="button" role="tab" aria-selected="false"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          達標與停售警示
+        </button>
+        <button id="viewBlockedBtn" type="button" role="tab" aria-selected="false"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          閘道阻擋稽核
+        </button>
+        <button id="viewDiffBtn" type="button" role="tab" aria-selected="false"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          跨輪次異動紀錄
+        </button>
+        <button id="viewEmbedBtn" type="button" role="tab" aria-selected="false"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          HTML 嵌入碼
+        </button>
+      </div>
+
+      <!-- Filters (shown on cards view) -->
+      <div id="cardFilters" class="flex flex-wrap items-center gap-2 text-xs">
+        <select id="filterModel" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-700">
+          <option value="ALL">全部白名單機型</option>
+          <option value="16IMH10">16IMH10</option>
+          <option value="16AKP10">16AKP10</option>
+          <option value="ThinkBook16G8">ThinkBook16G8</option>
+          <option value="OmniBook3_16">OmniBook3_16</option>
+        </select>
+        <select id="filterGamut" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-700">
+          <option value="ALL">全部色域</option>
+          <option value="100sRGB">100sRGB</option>
+          <option value="100DCIP3">100DCIP3</option>
+          <option value="45NTSC">45NTSC</option>
+        </select>
+        <label class="inline-flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 cursor-pointer text-slate-700">
+          <input id="filterBestOnly" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+          <span>僅顯示同規最低</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Panel 1: Passed Pilot Cards -->
+    <section id="panelCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+
+    <!-- Panel 2: Historical Price Trends (ATL) -->
+    <section id="panelTrends" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-100">
+          <h2 class="text-sm font-bold text-slate-900">合規候選機實付淨價走勢圖（嚴格排除 P 幣與客製機）</h2>
+          <p class="text-xs text-slate-500">資料來源：history_tracker.py 產出之 price_trends.json</p>
+        </div>
+        <div class="p-4">
+          <div class="relative h-72">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-100">
+          <h2 class="text-sm font-bold text-slate-900">歷史最低價 (ATL) 與區間均價對照表</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <th class="py-2.5 px-4">機型 ／ 通路</th>
+                <th class="py-2.5 px-4 text-right">最新實付淨價</th>
+                <th class="py-2.5 px-4 text-right">7 日最低</th>
+                <th class="py-2.5 px-4 text-right">歷史最低 (ATL)</th>
+                <th class="py-2.5 px-4 text-right">距 ATL 價差</th>
+                <th class="py-2.5 px-4 text-right">較前次變動</th>
+                <th class="py-2.5 px-4 text-center">狀態標記</th>
+              </tr>
+            </thead>
+            <tbody id="trendsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 3: Alerts Center (v2.4) -->
+    <section id="panelAlerts" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3.5 bg-violet-50/70 border-b border-violet-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-violet-950">目標價達標、歷史新低 (ATL) 與停售阻擋警示</h2>
+          <p class="text-xs text-violet-700">來源：alert_dispatcher.py（嚴格僅針對通過先導卡閘道之白名單 ACTIVE 機型觸發達標通知）</p>
+        </div>
+        <span id="alertsEvaluatedAt" class="text-[11px] font-mono text-violet-700">-</span>
+      </div>
+      <div id="alertsListWrap" class="divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- Panel 4: Blocked Audit -->
+    <section id="panelBlocked" class="hidden bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3.5 bg-rose-50/70 border-b border-rose-200">
+        <h2 class="text-sm font-bold text-rose-900">先導卡閘道阻擋稽核紀錄</h2>
+        <p class="text-xs text-rose-700">以下賣場因客製拆封加裝（CUSTOM_UPGRADE_EXCLUDED）、停售頁（STATUS_STALE_LINK）或規格異常而被嚴格攔截</p>
+      </div>
+      <div id="blockedTableWrap" class="divide-y divide-rose-100"></div>
+    </section>
+
+    <!-- Panel 5: Diff Audit -->
+    <section id="panelDiff" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3.5 border-b border-slate-100">
+        <h2 class="text-sm font-bold text-slate-900">跨輪次價差與規格異動紀錄</h2>
+        <p class="text-xs text-slate-500">使用 pipeline_orchestrator.py --prev prev_normalized.json 即可產生跨輪次比對</p>
+      </div>
+      <div id="diffListWrap" class="divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- Panel 6: Clean HTML Embed Snippet -->
+    <section id="panelEmbed" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">純淨階段二 3C 先導卡 HTML 原始碼</h2>
+          <p class="text-xs text-slate-500">僅包含通過閘道驗證之項目，可直接貼入網頁或靜態站台</p>
+        </div>
+        <button id="btnCopySnippet" type="button"
+          class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+          複製 HTML 片段
+        </button>
+      </div>
+      <div class="p-4">
+        <textarea id="embedCodeBox" rows="14" readonly
+          class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 font-mono text-xs text-slate-800 focus:outline-none"></textarea>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const DEFAULT_BUNDLE = {
+      built_at: '2026-11-28 01:23:25 +0800',
+      summary: { total_input: 4, compiled_count: 2, blocked_count: 2, diff_count: 2 },
+      cards: [
+        {
+          fingerprint: '16IMH10_83JM001KTW_U5-225H_16G_1T_100sRGB_PChome',
+          compare_group: '16IMH10_U5-225H_16G_1T_100sRGB',
+          model_code: '16IMH10',
+          mpn: '83JM001KTW',
+          cpu: 'U5-225H',
+          ram_gb: 16,
+          ssd_tb: '1',
+          panel_gamut: '100sRGB',
+          warranty_months: 24,
+          channel: 'PChome',
+          net_price: 28900,
+          url: 'https://24h.pchome.com.tw/prod/EXAMPLE-16IMH10',
+          is_best_in_group: true
+        },
+        {
+          fingerprint: '16AKP10_83JR000PTW_R7-AI350_24G_1T_100sRGB_momo',
+          compare_group: '16AKP10_R7-AI350_24G_1T_100sRGB',
+          model_code: '16AKP10',
+          mpn: '83JR000PTW',
+          cpu: 'R7-AI350',
+          ram_gb: 24,
+          ssd_tb: '1',
+          panel_gamut: '100sRGB',
+          warranty_months: 24,
+          channel: 'momo',
+          net_price: 31900,
+          url: 'https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=EXAMPLE16AKP10',
+          is_best_in_group: true
+        }
+      ],
+      blocked: [
+        {
+          fingerprint: 'ThinkBook16G8_21SH0012TW_U5-225H_32G_1T_100sRGB_Shopee_CUSTOM',
+          model_code: 'ThinkBook16G8',
+          channel: 'Shopee',
+          url: 'https://shopee.tw/example-thinkbook16g8-custom',
+          block_reasons: ['NOT_COMPARABLE', 'CUSTOM_UPGRADE_EXCLUDED']
+        },
+        {
+          fingerprint: 'OmniBook3_16_B73Z6PA_R5-AI340_16G_0.5T_45NTSC_CoolPC',
+          model_code: 'OmniBook3_16',
+          channel: 'CoolPC',
+          url: 'https://www.coolpc.com.tw/example-omnibook3',
+          block_reasons: ['STATUS_STALE_LINK', 'CAN_COMPILE_FALSE']
+        }
+      ],
+      diff: [
+        {
+          fingerprint: '16IMH10_83JM001KTW_U5-225H_16G_1T_100sRGB_PChome',
+          change_type: 'PRICE_DROP',
+          detail: '29900 -> 28900 (-1000)（範例異動）'
+        },
+        {
+          fingerprint: 'OmniBook3_16_B73Z6PA_R5-AI340_16G_0.5T_45NTSC_CoolPC',
+          change_type: 'SPEC_CHANGED',
+          detail: 'status: ACTIVE -> STALE_LINK（範例異動）'
+        }
+      ]
+    };
+
+    const DEFAULT_TRENDS = {
+      generated_at: '2026-11-28 01:23:25 +0800',
+      eligible_series_count: 2,
+      series: [
+        {
+          fingerprint: '16IMH10_83JM001KTW_U5-225H_16G_1T_100sRGB_PChome',
+          model_code: '16IMH10',
+          channel: 'PChome',
+          atl_net_price: 28900,
+          latest_net_price: 28900,
+          avg_net_price: 29400,
+          delta_from_prev: -1000,
+          is_new_atl: true,
+          points: [
+            { date: '2026-11-26', net_price: 29900 },
+            { date: '2026-11-28', net_price: 28900 }
+          ]
+        },
+        {
+          fingerprint: '16AKP10_83JR000PTW_R7-AI350_24G_1T_100sRGB_momo',
+          model_code: '16AKP10',
+          channel: 'momo',
+          atl_net_price: 31900,
+          latest_net_price: 31900,
+          avg_net_price: 31900,
+          delta_from_prev: 0,
+          is_new_atl: false,
+          points: [
+            { date: '2026-11-26', net_price: 31900 },
+            { date: '2026-11-28', net_price: 31900 }
+          ]
+        }
+      ]
+    };
+
+    const DEFAULT_ALERTS = {
+      evaluated_at: '2026-11-28 01:23:25 +0800',
+      alert_count: 3,
+      alerts: [
+        {
+          severity: 'HIGH',
+          type: 'TARGET_PRICE_HIT',
+          model_code: '16IMH10',
+          channel: 'PChome',
+          fingerprint: '16IMH10_83JM001KTW_U5-225H_16G_1T_100sRGB_PChome',
+          net_price: 28900,
+          target_price: 29500,
+          url: 'https://24h.pchome.com.tw/prod/EXAMPLE-16IMH10',
+          message: '[達標] 16IMH10 (PChome) 實付淨價 NT$ 28,900 <= 目標 NT$ 29,500'
+        },
+        {
+          severity: 'MEDIUM',
+          type: 'NEW_ATL',
+          model_code: '16IMH10',
+          channel: 'PChome',
+          fingerprint: '16IMH10_83JM001KTW_U5-225H_16G_1T_100sRGB_PChome',
+          net_price: 28900,
+          delta_from_prev: -1000,
+          message: '[歷史新低] 16IMH10 (PChome) 實付淨價 NT$ 28,900（較前次 -1000）'
+        },
+        {
+          severity: 'WARN',
+          type: 'STALE_LINK_BLOCKED',
+          model_code: 'OmniBook3_16',
+          channel: 'CoolPC',
+          fingerprint: 'OmniBook3_16_B73Z6PA_R5-AI340_16G_0.5T_45NTSC_CoolPC',
+          url: 'https://www.coolpc.com.tw/example-omnibook3',
+          message: '[停售阻擋] OmniBook3_16 (CoolPC) 已標記 STALE_LINK 並排除先導卡'
+        }
+      ]
+    };
+
+    const injected = window.__INITIAL_DASHBOARD_DATA__ || null;
+    let bundle = injected && injected.bundle ? injected.bundle : JSON.parse(JSON.stringify(DEFAULT_BUNDLE));
+    let trends = injected && injected.trends ? injected.trends : JSON.parse(JSON.stringify(DEFAULT_TRENDS));
+    let alertsData = injected && injected.alerts ? injected.alerts : JSON.parse(JSON.stringify(DEFAULT_ALERTS));
+    let activeView = 'cards';
+    let trendChartInstance = null;
+
+    if (injected) {
+      document.getElementById('hydrationBadge').classList.remove('hidden');
+    }
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, ok) {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium text-white ${ok === false ? 'bg-rose-700' : 'bg-slate-900'}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function generateCleanPilotHtml(cards, blockedCount, builtAt) {
+      const itemsHtml = cards.map((c) => `  <article class="pilot-card">
+    <div class="pilot-head"><strong>${esc(c.model_code)}</strong>${c.is_best_in_group ? ' <span class="badge">同規最低</span>' : ''} <span class="ch">${esc(c.channel)}</span></div>
+    <div class="pilot-price">NT$ ${Number(c.net_price || 0).toLocaleString()}</div>
+    <ul>
+      <li>料號：${esc(c.mpn)}</li>
+      <li>規格：${esc(c.cpu)} / ${c.ram_gb}G / ${esc(c.ssd_tb)}TB</li>
+      <li>螢幕／保固：${esc(c.panel_gamut)} ／ ${c.warranty_months} 個月</li>
+    </ul>
+    <a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">前往賣場</a>
+  </article>`).join('\n');
+
+      return `<section class="pilot-cards-grid" data-built-at="${esc(builtAt)}" data-blocked="${blockedCount}">\n${itemsHtml}\n</section>`;
+    }
+
+    function setTabVisuals() {
+      const map = {
+        cards: 'viewCardsBtn',
+        trends: 'viewTrendsBtn',
+        alerts: 'viewAlertsBtn',
+        blocked: 'viewBlockedBtn',
+        diff: 'viewDiffBtn',
+        embed: 'viewEmbedBtn'
+      };
+      const panels = {
+        cards: 'panelCards',
+        trends: 'panelTrends',
+        alerts: 'panelAlerts',
+        blocked: 'panelBlocked',
+        diff: 'panelDiff',
+        embed: 'panelEmbed'
+      };
+
+      for (const [key, btnId] of Object.entries(map)) {
+        const btn = document.getElementById(btnId);
+        const panel = document.getElementById(panels[key]);
+        const isOn = key === activeView;
+        btn.setAttribute('aria-selected', String(isOn));
+        btn.className = isOn
+          ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-700 shadow-sm transition'
+          : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+        panel.classList.toggle('hidden', !isOn);
+      }
+      document.getElementById('cardFilters').classList.toggle('hidden', activeView !== 'cards');
+    }
+
+    function renderAlertsSection() {
+      const alerts = Array.isArray(alertsData.alerts) ? alertsData.alerts : [];
+      document.getElementById('kpiAlerts').textContent = String(alerts.length);
+      const supCnt = Number(alertsData.suppressed_count || 0);
+      document.getElementById('alertsEvaluatedAt').textContent = `評估時間：${alertsData.evaluated_at || '-'}${supCnt > 0 ? ` ｜ 冷卻略過 ${supCnt} 則` : ''}`;
+
+      const wrap = document.getElementById('alertsListWrap');
+      if (alerts.length === 0) {
+        wrap.innerHTML = '<div class="p-6 text-sm text-emerald-700">本輪次無達標、歷史新低或停售阻擋警示。</div>';
+        return;
+      }
+
+      wrap.innerHTML = alerts.map((a) => {
+        const sev = String(a.severity || 'INFO').toUpperCase();
+        const badgeCls = sev === 'HIGH'
+          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+          : sev === 'MEDIUM'
+            ? 'bg-amber-100 text-amber-800 border border-amber-200'
+            : 'bg-rose-100 text-rose-800 border border-rose-200';
+        const linkHtml = a.url
+          ? `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:underline shrink-0">開啟賣場 ↗</a>`
+          : '';
+        return `
+          <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${esc(a.type || sev)}</span>
+                <span class="font-semibold text-slate-900">${esc(a.message)}</span>
+              </div>
+              <div class="font-mono text-[11px] text-slate-400 break-all">${esc(a.fingerprint || '')}</div>
+            </div>
+            ${linkHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTrendSection() {
+      const eligible = (trends.series || []).filter(s => s.atl_net_price !== null && Array.isArray(s.points) && s.points.length > 0);
+      document.getElementById('kpiAtlCount').textContent = String(eligible.length);
+
+      const tbody = document.getElementById('trendsTableBody');
+      if (eligible.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">尚無合規歷史淨價序列。</td></tr>';
+      } else {
+        tbody.innerHTML = eligible.map((s) => {
+          const deltaStr = s.delta_from_prev > 0 ? `+${s.delta_from_prev.toLocaleString()}` : String(s.delta_from_prev.toLocaleString());
+          const deltaCls = s.delta_from_prev < 0 ? 'text-emerald-700 font-semibold' : s.delta_from_prev > 0 ? 'text-rose-700 font-semibold' : 'text-slate-500';
+          const badge = s.is_new_atl
+            ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">NEW ATL</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium">追蹤中</span>';
+          const min7Text = s.min_7d != null ? `NT$ ${Number(s.min_7d).toLocaleString()}` : '-';
+          const gapVal = s.gap_from_atl != null ? Number(s.gap_from_atl) : (Number(s.latest_net_price) - Number(s.atl_net_price));
+          const gapPct = s.gap_from_atl_pct != null ? Number(s.gap_from_atl_pct) : (s.atl_net_price > 0 ? Number(((gapVal / s.atl_net_price) * 100).toFixed(1)) : 0);
+          const gapText = gapVal <= 0 ? '平新低' : `+${gapVal.toLocaleString()} (+${gapPct.toFixed(1)}%)`;
+          const gapCls = gapVal <= 0 ? 'text-emerald-700 font-semibold' : 'text-slate-600';
+          return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-3 px-4 font-semibold text-slate-900">${esc(s.model_code)} <span class="text-xs font-normal text-slate-500">(${esc(s.channel)})</span></td>
+              <td class="py-3 px-4 text-right font-bold text-indigo-700 tabular-nums">NT$ ${Number(s.latest_net_price).toLocaleString()}</td>
+              <td class="py-3 px-4 text-right text-slate-600 tabular-nums">${min7Text}</td>
+              <td class="py-3 px-4 text-right font-semibold text-emerald-700 tabular-nums">NT$ ${Number(s.atl_net_price).toLocaleString()}</td>
+              <td class="py-3 px-4 text-right tabular-nums ${gapCls}">${gapText}</td>
+              <td class="py-3 px-4 text-right tabular-nums ${deltaCls}">${deltaStr}</td>
+              <td class="py-3 px-4 text-center">${badge}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      if (activeView !== 'trends' || typeof window.Chart === 'undefined') return;
+      if (trendChartInstance) {
+        trendChartInstance.destroy();
+        trendChartInstance = null;
+      }
+
+      const allDates = Array.from(new Set(eligible.flatMap(s => s.points.map(p => p.date)))).sort();
+      const colors = ['#4f46e5', '#10b981', '#0ea5e9', '#f59e0b'];
+      const datasets = eligible.map((s, idx) => {
+        const ptMap = Object.fromEntries(s.points.map(p => [p.date, p.net_price]));
+        const col = colors[idx % colors.length];
+        return {
+          label: `${s.model_code} (${s.channel})`,
+          data: allDates.map(d => ptMap[d] ?? null),
+          borderColor: col,
+          backgroundColor: col,
+          tension: 0.25,
+          spanGaps: true,
+          pointRadius: 5
+        };
+      });
+
+      const canvas = document.getElementById('trendChart');
+      trendChartInstance = new window.Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels: allDates, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              title: { display: true, text: '實付淨價 (TWD)', font: { size: 11 } },
+              grid: { color: '#f1f5f9' }
+            },
+            x: { grid: { display: false } }
+          },
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      setTabVisuals();
+      const cards = Array.isArray(bundle.cards) ? bundle.cards : [];
+      const blocked = Array.isArray(bundle.blocked) ? bundle.blocked : [];
+      const diff = Array.isArray(bundle.diff) ? bundle.diff : [];
+
+      document.getElementById('kpiPassed').textContent = String(cards.length);
+      document.getElementById('kpiBlocked').textContent = String(blocked.length);
+      document.getElementById('kpiDiff').textContent = String(diff.length);
+      document.getElementById('kpiBuiltAt').textContent = `編譯時間：${bundle.built_at || '-'}`;
+
+      const atlLookup = Object.fromEntries((trends.series || []).map(s => [s.fingerprint, s]));
+
+      const mFilter = document.getElementById('filterModel').value;
+      const gFilter = document.getElementById('filterGamut').value;
+      const bestOnly = document.getElementById('filterBestOnly').checked;
+
+      const filtered = cards.filter((c) => {
+        if (mFilter !== 'ALL' && c.model_code !== mFilter) return false;
+        if (gFilter !== 'ALL' && c.panel_gamut !== gFilter) return false;
+        if (bestOnly && !c.is_best_in_group) return false;
+        return true;
+      });
+
+      const cardsWrap = document.getElementById('panelCards');
+      if (filtered.length === 0) {
+        cardsWrap.innerHTML = '<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">目前篩選條件下無放行先導卡項目。</div>';
+      } else {
+        cardsWrap.innerHTML = filtered.map((c) => {
+          const tInfo = atlLookup[c.fingerprint];
+          const atlBadge = tInfo && tInfo.is_new_atl
+            ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">歷史新低 ATL</span>'
+            : '';
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-base font-bold text-slate-900">${esc(c.model_code)}</span>
+                  ${c.is_best_in_group ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">同規最低</span>' : ''}
+                  ${atlBadge}
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0">${esc(c.channel)}</span>
+              </div>
+              <div class="text-2xl font-bold text-indigo-700 tabular-nums">NT$ ${Number(c.net_price || 0).toLocaleString()}</div>
+              <ul class="text-xs text-slate-600 space-y-1">
+                <li>料號 (MPN)：<strong class="text-slate-800">${esc(c.mpn)}</strong></li>
+                <li>規格：<strong class="text-slate-800">${esc(c.cpu)} / ${c.ram_gb}G / ${esc(c.ssd_tb)}TB</strong></li>
+                <li>螢幕色域／保固：<strong class="text-slate-800">${esc(c.panel_gamut)} ／ ${c.warranty_months} 個月</strong></li>
+              </ul>
+              <div class="text-[11px] font-mono text-slate-400 break-all bg-slate-50 rounded-lg px-2.5 py-1.5">${esc(c.fingerprint)}</div>
+              <a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"
+                class="mt-auto text-center py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+                前往賣場連結 ↗
+              </a>
+            </article>
+          `;
+        }).join('');
+      }
+
+      const blockedWrap = document.getElementById('blockedTableWrap');
+      if (blocked.length === 0) {
+        blockedWrap.innerHTML = '<div class="p-6 text-sm text-emerald-700">目前無閘道阻擋項目。</div>';
+      } else {
+        blockedWrap.innerHTML = blocked.map((b) => `
+          <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div class="min-w-0 space-y-1">
+              <div class="font-bold text-rose-950">${esc(b.model_code)} · ${esc(b.channel)}</div>
+              <div class="font-mono text-[11px] text-rose-700 break-all">${esc(b.fingerprint)}</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${(b.block_reasons || []).map(r => `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-semibold">${esc(r)}</span>`).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const diffWrap = document.getElementById('diffListWrap');
+      if (diff.length === 0) {
+        diffWrap.innerHTML = '<div class="p-6 text-sm text-slate-500">無跨輪次價差或規格異動紀錄。</div>';
+      } else {
+        diffWrap.innerHTML = diff.map((d) => {
+          const badgeCls = d.change_type === 'PRICE_DROP'
+            ? 'bg-emerald-100 text-emerald-800'
+            : d.change_type === 'PRICE_UP'
+              ? 'bg-amber-100 text-amber-800'
+              : 'bg-indigo-100 text-indigo-800';
+          return `
+            <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <div class="space-y-0.5 min-w-0">
+                <div class="font-mono text-xs text-slate-700 break-all">${esc(d.fingerprint)}</div>
+                <div class="text-slate-600">${esc(d.detail)}</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeCls}">${esc(d.change_type)}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('embedCodeBox').value = generateCleanPilotHtml(filtered, blocked.length, bundle.built_at || '');
+      renderTrendSection();
+      renderAlertsSection();
+    }
+
+    document.getElementById('viewCardsBtn').addEventListener('click', () => { activeView = 'cards'; renderAll(); });
+    document.getElementById('viewTrendsBtn').addEventListener('click', () => { activeView = 'trends'; renderAll(); });
+    document.getElementById('viewAlertsBtn').addEventListener('click', () => { activeView = 'alerts'; renderAll(); });
+    document.getElementById('viewBlockedBtn').addEventListener('click', () => { activeView = 'blocked'; renderAll(); });
+    document.getElementById('viewDiffBtn').addEventListener('click', () => { activeView = 'diff'; renderAll(); });
+    document.getElementById('viewEmbedBtn').addEventListener('click', () => { activeView = 'embed'; renderAll(); });
+
+    document.getElementById('filterModel').addEventListener('change', renderAll);
+    document.getElementById('filterGamut').addEventListener('change', renderAll);
+    document.getElementById('filterBestOnly').addEventListener('change', renderAll);
+
+    document.getElementById('bundleFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed.cards)) {
+          bundle = {
+            built_at: parsed.built_at || new Date().toISOString(),
+            cards: parsed.cards,
+            blocked: Array.isArray(parsed.blocked) ? parsed.blocked : [],
+            diff: Array.isArray(parsed.diff) ? parsed.diff : []
+          };
+          renderAll();
+          showToast(`已載入「${file.name}」（放行 ${bundle.cards.length} 張、阻擋 ${bundle.blocked.length} 筆）`, true);
+        } else {
+          throw new Error('JSON 缺少 cards 陣列');
+        }
+      } catch (err) {
+        showToast(`匯入失敗：${err.message}`, false);
+      }
+    });
+
+    document.getElementById('trendsFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed.series)) {
+          trends = parsed;
+          activeView = 'trends';
+          renderAll();
+          showToast(`已載入歷史趨勢檔「${file.name}」`, true);
+        } else {
+          throw new Error('JSON 缺少 series 陣列（請匯入 price_trends.json）');
+        }
+      } catch (err) {
+        showToast(`匯入趨勢檔失敗：${err.message}`, false);
+      }
+    });
+
+    document.getElementById('alertsFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed.alerts)) {
+          alertsData = parsed;
+          activeView = 'alerts';
+          renderAll();
+          showToast(`已載入警示檔「${file.name}」（共 ${parsed.alerts.length} 則）`, true);
+        } else {
+          throw new Error('JSON 缺少 alerts 陣列（請匯入 alerts_out.json）');
+        }
+      } catch (err) {
+        showToast(`匯入警示檔失敗：${err.message}`, false);
+      }
+    });
+
+    document.getElementById('btnCopySnippet').addEventListener('click', async () => {
+      const box = document.getElementById('embedCodeBox');
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(box.value);
+        } else {
+          box.select();
+          document.execCommand('copy');
+        }
+        showToast('已複製純淨先導卡 HTML 片段', true);
+      } catch (err) {
+        box.select();
+        document.execCommand('copy');
+        showToast('已複製純淨先導卡 HTML 片段', true);
+      }
+    });
+
+    document.getElementById('btnDownloadPilotHtml').addEventListener('click', () => {
+      const snippet = document.getElementById('embedCodeBox').value;
+      const fullHtml = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>階段二 3C 先導卡</title></head><body>\n${snippet}\n</body></html>`;
+      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'pilot_cards.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('已下載 pilot_cards.html', true);
+    });
+
+    document.getElementById('btnResetDemo').addEventListener('click', () => {
+      bundle = JSON.parse(JSON.stringify(DEFAULT_BUNDLE));
+      trends = JSON.parse(JSON.stringify(DEFAULT_TRENDS));
+      alertsData = JSON.parse(JSON.stringify(DEFAULT_ALERTS));
+      document.getElementById('hydrationBadge').classList.add('hidden');
+      document.getElementById('filterModel').value = 'ALL';
+      document.getElementById('filterGamut').value = 'ALL';
+      document.getElementById('filterBestOnly').checked = false;
+      renderAll();
+      showToast('已還原基準樣本資料', true);
+    });
+
+    renderAll();
+  })();
+  </script>
+</body>
+</html>

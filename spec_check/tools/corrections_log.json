@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "policy": "48 小時善意複核與更正歸檔機制：保留原查證日期，於確認來源頁已修正後新增條目於 entries 陣列（嚴守 F10 零價格、零指控字眼）。",
+  "entry_schema": {
+    "date": "YYYY-MM-DD",
+    "case_id": "例如 10a",
+    "source_url": "https://...",
+    "status": "來源頁已更新 | 條目暫時隱藏 | 說明補充",
+    "note": "客觀描述複查當日於原頁見得之最新文字"
+  },
+  "entries": []
+}

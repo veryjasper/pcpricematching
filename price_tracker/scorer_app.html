@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通用比價評分器 — 台加機票 R1–R5 ／ 筆電 #2 候選機（Round 6）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .toast-enter { animation: toastIn 0.22s ease-out forwards; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+  <!-- __INITIAL_SCORER_BUNDLE_SLOT__ -->
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
+          R6
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">通用比價評分器</h1>
+          <p class="text-xs text-slate-500 truncate">整合 scoring_engine.js ｜ 權重嚴格正規化 = 100 ｜ 先導卡閘道防護</p>
+        </div>
+      </div>
+
+      <!-- Scenario Switcher -->
+      <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl" role="tablist" aria-label="評分情境切換">
+        <button id="tabFlight" type="button" role="tab" aria-selected="true"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+          台加機票 R1–R5
+        </button>
+        <button id="tabLaptop" type="button" role="tab" aria-selected="false"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+          筆電 #2 候選機
+        </button>
+      </div>
+
+      <!-- Actions & Autosave -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="saveStatus" class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-medium tabular-nums">
+          已自動存檔
+        </span>
+        <button id="btnExportCsv" type="button"
+          class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+          匯出 CSV
+        </button>
+        <button id="btnExportJson" type="button"
+          class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+          匯出 JSON
+        </button>
+        <button id="btnResetState" type="button"
+          class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
+          重置預設
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Guardrail Banner (dynamic per scenario) -->
+    <section id="guardrailBanner" class="rounded-xl border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"></section>
+
+    <!-- Summary KPI Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">目前情境</div>
+        <div id="kpiScenario" class="mt-1 text-base font-bold text-slate-900 truncate">-</div>
+        <div id="kpiPresetName" class="mt-0.5 text-xs text-slate-500 truncate">-</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">最高分推薦方案</div>
+        <div id="kpiTopName" class="mt-1 text-base font-bold text-indigo-700 truncate">-</div>
+        <div id="kpiTopScore" class="mt-0.5 text-xs text-slate-600 tabular-nums">-</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">參與評分 ／ 遭阻擋</div>
+        <div id="kpiCounts" class="mt-1 text-base font-bold text-slate-900 tabular-nums">-</div>
+        <div id="kpiCountNote" class="mt-0.5 text-xs text-slate-500 truncate">-</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium">正規化權重總和</div>
+        <div id="kpiWeightSum" class="mt-1 text-base font-bold text-emerald-700 tabular-nums">100.00%</div>
+        <div id="kpiWeightRaw" class="mt-0.5 text-xs text-slate-500 tabular-nums">原始輸入總和：100</div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left Column: Weights + JSON Preset Importer -->
+      <aside class="lg:col-span-4 space-y-5">
+        <!-- Weight Configuration Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">R1–R5 權重設定</h2>
+              <p class="text-xs text-slate-500">尾項自動吸收浮點誤差，總和嚴格 = 100</p>
+            </div>
+            <button id="btnNormalizeNow" type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition shrink-0">
+              正規化為 100
+            </button>
+          </div>
+          <div id="weightsContainer" class="p-4 space-y-3.5"></div>
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-600">正規化結果驗證</span>
+            <span id="weightSumBadge" class="font-bold text-emerald-700 tabular-nums">總和 = 100.00%</span>
+          </div>
+        </section>
+
+        <!-- JSON Preset Importer Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">JSON 權重預設檔匯入</h2>
+              <p class="text-xs text-slate-500">相容 r1_r5_default_preset.json 格式</p>
+            </div>
+            <button id="btnLoadSamplePreset" type="button"
+              class="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition shrink-0">
+              填入範例
+            </button>
+          </div>
+          <div class="p-4 space-y-3">
+            <div>
+              <label for="presetFileInput" class="block text-xs font-medium text-slate-700 mb-1">從本機選擇 JSON 檔案</label>
+              <input type="file" id="presetFileInput" accept=".json,application/json"
+                class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
+            </div>
+            <div>
+              <label for="presetRawInput" class="block text-xs font-medium text-slate-700 mb-1">或直接貼上權重 JSON</label>
+              <textarea id="presetRawInput" rows="5"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder='{"name":"台加機票預設權重","weights":{"R1":35,"R2":25,"R3":20,"R4":10,"R5":10}}'></textarea>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnApplyPreset" type="button"
+                class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">
+                驗證並套用權重
+              </button>
+              <button id="btnExportPresetJson" type="button"
+                class="py-2 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 transition">
+                下載權重檔
+              </button>
+            </div>
+            <div id="presetFeedback" class="text-xs leading-relaxed min-h-[1.25rem]"></div>
+          </div>
+        </section>
+
+        <!-- Laptop JSON Batch Import (visible only in laptop mode) -->
+        <section id="laptopImportCard" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100">
+            <h2 class="text-sm font-bold text-slate-900">匯入筆電清單 JSON</h2>
+            <p class="text-xs text-slate-500">相容 sample_laptops.json、normalized.json、dashboard_bundle.json 與 pilot_cards.json</p>
+          </div>
+          <div class="p-4 space-y-3">
+            <input type="file" id="laptopFileInput" accept=".json,application/json"
+              class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" />
+            <div id="laptopImportFeedback" class="text-xs text-slate-600"></div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Column: Candidates, Ranking, Chart & Blocked Gate -->
+      <div class="lg:col-span-8 space-y-5 min-w-0">
+        <!-- Candidate Management Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">候選方案管理（動態增刪與即時編輯）</h2>
+              <p id="candidateSubtitle" class="text-xs text-slate-500">修改任何指標即刻重新計算排名與權重拆解</p>
+            </div>
+            <button id="btnOpenAddModal" type="button"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">
+              + 新增方案
+            </button>
+          </div>
+          <div id="candidateList" class="divide-y divide-slate-100"></div>
+        </section>
+
+        <!-- Ranking Results Table -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">評分排名與各維度加權拆解</h2>
+              <p class="text-xs text-slate-500">同分時依 R1 正規化得分決勝（遵循 scoring_engine.js）</p>
+            </div>
+            <span id="rankingBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700"></span>
+          </div>
+          <div id="engineWarnings" class="hidden px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-800"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr id="rankingTableHead" class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold"></tr>
+              </thead>
+              <tbody id="rankingTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Score Contribution Chart -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100">
+            <h2 class="text-sm font-bold text-slate-900">各方案加權得分視覺化拆解（R1–R5）</h2>
+            <p class="text-xs text-slate-500">堆疊長條總長即為該方案總分（滿分 100）</p>
+          </div>
+          <div class="p-4">
+            <div class="relative h-72">
+              <canvas id="scoreChart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- Blocked Laptop Listings Section (visible in laptop mode) -->
+        <section id="blockedSection" class="hidden bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 bg-rose-50/70 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-rose-900">先導卡閘道阻擋清單（嚴格排除進入可比價評分池）</h2>
+              <p class="text-xs text-rose-700">凡客製拆封機、STALE_LINK 停售頁、缺貨、未稅或非白名單機型一律阻擋</p>
+            </div>
+            <span id="blockedCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 tabular-nums">0 筆阻擋</span>
+          </div>
+          <div id="blockedList" class="divide-y divide-rose-100"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add / Edit Candidate Modal -->
+  <div id="candidateModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">新增候選方案</h3>
+        <button id="btnCloseModal" type="button" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center text-lg" aria-label="關閉視窗">&times;</button>
+      </div>
+      <form id="candidateForm" class="p-5 space-y-4">
+        <input type="hidden" id="editCandidateId" />
+
+        <!-- Flight Fields -->
+        <div id="flightFormFields" class="space-y-3.5">
+          <div>
+            <label for="fName" class="block text-xs font-semibold text-slate-700 mb-1">方案名稱</label>
+            <input id="fName" type="text" placeholder="例如：長榮直飛 TPE–YVR（早班）"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="fR1" class="block text-xs font-semibold text-slate-700 mb-1">R1 含稅總票價 (TWD) ↓越低越好</label>
+              <input id="fR1" type="number" step="any" min="0"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="fR2" class="block text-xs font-semibold text-slate-700 mb-1">R2 總飛行與轉機時間 (小時) ↓越低越好</label>
+              <input id="fR2" type="number" step="0.1" min="0"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="fR3" class="block text-xs font-semibold text-slate-700 mb-1">R3 託運行李與改退彈性 (1–10) ↑越高越好</label>
+              <input id="fR3" type="number" step="0.5" min="1" max="10"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="fR4" class="block text-xs font-semibold text-slate-700 mb-1">R4 轉機次數 ↓越低越好</label>
+              <input id="fR4" type="number" step="1" min="0"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="fR5" class="block text-xs font-semibold text-slate-700 mb-1">R5 出發/抵達時段友善度 (1–10) ↑越高越好</label>
+              <input id="fR5" type="number" step="0.5" min="1" max="10"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Laptop Fields -->
+        <div id="laptopFormFields" class="hidden space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="lModel" class="block text-xs font-semibold text-slate-700 mb-1">候選機型（白名單限 4 款）</label>
+              <select id="lModel" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="16IMH10">16IMH10</option>
+                <option value="16AKP10">16AKP10</option>
+                <option value="ThinkBook16G8">ThinkBook16G8</option>
+                <option value="OmniBook3_16">OmniBook3_16</option>
+              </select>
+            </div>
+            <div>
+              <label for="lMpn" class="block text-xs font-semibold text-slate-700 mb-1">料號 (MPN)</label>
+              <input id="lMpn" type="text" placeholder="例如：83JM001KTW"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="lCpu" class="block text-xs font-semibold text-slate-700 mb-1">處理器 (CPU)</label>
+              <input id="lCpu" type="text" placeholder="例如：U5-225H"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="lChannel" class="block text-xs font-semibold text-slate-700 mb-1">通路 (Channel)</label>
+              <input id="lChannel" type="text" placeholder="例如：PChome / momo / CoolPC"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label for="lRam" class="block text-xs font-semibold text-slate-700 mb-1">R2 RAM (GB)</label>
+              <input id="lRam" type="number" min="4" step="1"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="lSsd" class="block text-xs font-semibold text-slate-700 mb-1">R3 SSD (TB)</label>
+              <input id="lSsd" type="number" min="0.25" step="0.25"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="lWarranty" class="block text-xs font-semibold text-slate-700 mb-1">R4 保固月數</label>
+              <select id="lWarranty" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="12">12 個月</option>
+                <option value="24" selected>24 個月</option>
+                <option value="36">36 個月</option>
+              </select>
+            </div>
+            <div>
+              <label for="lGamut" class="block text-xs font-semibold text-slate-700 mb-1">螢幕色域</label>
+              <select id="lGamut" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="100sRGB">100sRGB</option>
+                <option value="100DCIP3">100DCIP3</option>
+                <option value="45NTSC">45NTSC</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Net Price Calculator (Strict No P-Coin / Reward Deduction) -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-800">R1 實付淨價試算（嚴格排除 P 幣／紅利點數回饋）</span>
+              <span id="lNetPricePreview" class="text-sm font-bold text-indigo-700 tabular-nums">NT$ 0</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label for="lListPrice" class="block text-[11px] font-medium text-slate-600 mb-1">賣場標價 (TWD)</label>
+                <input id="lListPrice" type="number" min="0" step="1"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="lInstantDiscount" class="block text-[11px] font-medium text-slate-600 mb-1">現折金額 (TWD)</label>
+                <input id="lInstantDiscount" type="number" min="0" step="1" value="0"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="lVerifiedCoupon" class="block text-[11px] font-medium text-slate-600 mb-1">實領折價券 (TWD)</label>
+                <input id="lVerifiedCoupon" type="number" min="0" step="1" value="0"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+              公式：max(0, 標價 − 現折 − 實領折價券)。P 幣、mo 幣、蝦幣與信用卡點數回饋不列入淨價扣除。
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="lR5" class="block text-xs font-semibold text-slate-700 mb-1">R5 螢幕與介面綜合評分 (1–10)</label>
+              <input id="lR5" type="number" min="1" max="10" step="0.5" value="8.5"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="lStatus" class="block text-xs font-semibold text-slate-700 mb-1">賣場狀態（三層狀態機）</label>
+              <select id="lStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="ACTIVE">ACTIVE（正常在售）</option>
+                <option value="OUT_OF_STOCK">OUT_OF_STOCK（缺貨凍結）</option>
+                <option value="STALE_LINK">STALE_LINK（停售／失效頁 → 嚴格阻擋）</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="lUrl" class="block text-xs font-semibold text-slate-700 mb-1">賣場連結 (URL)</label>
+            <input id="lUrl" type="url" placeholder="https://24h.pchome.com.tw/prod/..."
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-5 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="lCustomUpgrade" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+              <span>客製拆封加裝機（勾選將標記 CUSTOM_UPGRADE_EXCLUDED 並阻擋）</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="lTaxIncluded" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>含稅開發票（未稅將不得進入可比價池）</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="modalFormError" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button id="btnCancelModal" type="button"
+            class="px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+            取消
+          </button>
+          <button id="btnSaveCandidate" type="submit"
+            class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">
+            儲存方案
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+      <h3 id="resetModalTitle" class="text-base font-bold text-slate-900">重置目前情境與本機存檔？</h3>
+      <p class="text-sm text-slate-600">這會將「台加機票」與「筆電 #2 候選機」兩個情境的權重與候選清單還原為 Round 5/6 預設範本，並清除 localStorage 暫存。</p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btnCancelReset" type="button"
+          class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          取消
+        </button>
+        <button id="btnConfirmReset" type="button"
+          class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700">
+          確認重置
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <!-- Embedded scoring_engine.js (Round 5 v2 Verbatim Core) -->
+  <script>
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.ScoringEngine = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const DEFAULT_KEYS = ['R1', 'R2', 'R3', 'R4', 'R5'];
+
+  const SCENARIO_TEMPLATES = {
+    tw_ca_flight: {
+      name: '台加機票 R1–R5 預設',
+      criteria: {
+        R1: { label: '含稅總票價 (TWD)', direction: 'min' },
+        R2: { label: '總飛行與轉機時間 (小時)', direction: 'min' },
+        R3: { label: '託運行李與改退彈性 (1-10)', direction: 'max' },
+        R4: { label: '轉機次數', direction: 'min' },
+        R5: { label: '出發/抵達時段友善度 (1-10)', direction: 'max' }
+      },
+      weights: { R1: 35, R2: 25, R3: 20, R4: 10, R5: 10 }
+    },
+    laptop_compare: {
+      name: '筆電 #2 候選機評分預設',
+      criteria: {
+        R1: { label: '實付淨價 (TWD)', direction: 'min' },
+        R2: { label: '記憶體容量 (GB)', direction: 'max' },
+        R3: { label: 'SSD 容量 (TB)', direction: 'max' },
+        R4: { label: '保固月數', direction: 'max' },
+        R5: { label: '螢幕與介面綜合評分 (1-10)', direction: 'max' }
+      },
+      weights: { R1: 40, R2: 20, R3: 15, R4: 15, R5: 10 }
+    }
+  };
+
+  function normalizeWeights(rawWeights, keys = DEFAULT_KEYS) {
+    if (!rawWeights || typeof rawWeights !== 'object') {
+      throw new Error('缺少 weights 物件');
+    }
+
+    let total = 0;
+    const parsed = {};
+    for (const k of keys) {
+      const v = Number(rawWeights[k]);
+      if (!Number.isFinite(v) || v < 0) {
+        throw new Error(`權重 ${k} 數值無效`);
+      }
+      parsed[k] = v;
+      total += v;
+    }
+    if (total <= 0) throw new Error('權重總和不可為 0');
+
+    const normalized = {};
+    let running = 0;
+    keys.forEach((k, idx) => {
+      if (idx === keys.length - 1) {
+        normalized[k] = Number((100 - running).toFixed(2));
+      } else {
+        const val = Number(((parsed[k] / total) * 100).toFixed(2));
+        normalized[k] = val;
+        running += val;
+      }
+    });
+
+    return {
+      weights: normalized,
+      rawTotal: Number(total.toFixed(2)),
+      wasNormalized: Math.abs(total - 100) > 0.001
+    };
+  }
+
+  function extractLaptopImportRows(parsed) {
+    if (Array.isArray(parsed)) {
+      return parsed;
+    }
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.cards)) {
+      const activeCards = parsed.cards.map((c) => Object.assign({
+        status: 'ACTIVE',
+        can_compile_card: true,
+        is_custom_upgrade: false,
+        tax_included: true
+      }, c));
+      const blockedRows = Array.isArray(parsed.blocked)
+        ? parsed.blocked.map((b) => {
+            const reasons = Array.isArray(b.block_reasons) ? b.block_reasons : [];
+            return Object.assign({
+              mpn: 'BLOCKED',
+              cpu: '',
+              ram_gb: 0,
+              ssd_tb: 0,
+              panel_gamut: '100sRGB',
+              warranty_months: 0,
+              net_price: 0,
+              tax_included: true,
+              is_custom_upgrade: reasons.includes('CUSTOM_UPGRADE_EXCLUDED'),
+              status: reasons.includes('STATUS_STALE_LINK') ? 'STALE_LINK' : 'OUT_OF_STOCK',
+              can_compile_card: false
+            }, b);
+          })
+        : [];
+      return activeCards.concat(blockedRows);
+    }
+    throw new Error('筆電清單 JSON 必須為陣列，或包含 cards 陣列的 dashboard_bundle.json / pilot_cards.json');
+  }
+
+  function evaluateCandidates(candidates, config) {
+    if (!Array.isArray(candidates) || candidates.length === 0) {
+      return { ranked: [], weightMeta: null, warnings: ['無候選方案可評分'] };
+    }
+
+    const criteria = config.criteria || SCENARIO_TEMPLATES.tw_ca_flight.criteria;
+    const keys = Object.keys(criteria);
+    const weightMeta = normalizeWeights(config.weights, keys);
+    const warnings = [];
+
+    const bounds = {};
+    for (const k of keys) {
+      const vals = candidates
+        .map(c => Number(c.metrics?.[k]))
+        .filter(v => Number.isFinite(v));
+
+      if (vals.length === 0) {
+        bounds[k] = { min: 0, max: 0, valid: false };
+        warnings.push(`維度 ${k} 缺乏有效數值`);
+      } else {
+        bounds[k] = {
+          min: Math.min(...vals),
+          max: Math.max(...vals),
+          valid: true
+        };
+      }
+    }
+
+    const scored = candidates.map((c, index) => {
+      const breakdown = {};
+      let totalScore = 0;
+      const itemWarnings = [];
+
+      for (const k of keys) {
+        const rawVal = Number(c.metrics?.[k]);
+        const dir = criteria[k].direction === 'min' ? 'min' : 'max';
+        const b = bounds[k];
+        const w = weightMeta.weights[k];
+
+        let normScore = 0;
+        if (!Number.isFinite(rawVal) || !b.valid) {
+          itemWarnings.push(`${k} 缺值以 0 分計`);
+          normScore = 0;
+        } else if (b.max === b.min) {
+          normScore = 100;
+        } else if (dir === 'min') {
+          normScore = ((b.max - rawVal) / (b.max - b.min)) * 100;
+        } else {
+          normScore = ((rawVal - b.min) / (b.max - b.min)) * 100;
+        }
+
+        const weighted = (normScore * w) / 100;
+        totalScore += weighted;
+
+        breakdown[k] = {
+          raw: Number.isFinite(rawVal) ? rawVal : null,
+          normalized: Number(normScore.toFixed(2)),
+          weight: w,
+          weighted: Number(weighted.toFixed(2))
+        };
+      }
+
+      return {
+        id: c.id || `item_${index + 1}`,
+        name: String(c.name || `方案 ${index + 1}`),
+        totalScore: Number(totalScore.toFixed(2)),
+        breakdown,
+        warnings: itemWarnings
+      };
+    });
+
+    scored.sort((a, b) => {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      const aR1 = a.breakdown.R1 ? a.breakdown.R1.normalized : 0;
+      const bR1 = b.breakdown.R1 ? b.breakdown.R1.normalized : 0;
+      return bR1 - aR1;
+    });
+
+    const topScore = scored[0].totalScore;
+    const ranked = scored.map((item, idx) => ({
+      rank: idx + 1,
+      deltaFromTop: Number((item.totalScore - topScore).toFixed(2)),
+      ...item
+    }));
+
+    return { ranked, weightMeta, warnings };
+  }
+
+  return {
+    SCENARIO_TEMPLATES,
+    normalizeWeights,
+    extractLaptopImportRows,
+    evaluateCandidates
+  };
+});
+  </script>
+
+  <!-- Main Application Script -->
+  <script>
+  (function () {
+    'use strict';
+
+    const STORAGE_KEY = 'universal_scorer_app_r6_v1';
+    const WEIGHT_KEYS = ['R1', 'R2', 'R3', 'R4', 'R5'];
+    const VALID_MODELS = ['16IMH10', '16AKP10', 'ThinkBook16G8', 'OmniBook3_16'];
+    const VALID_GAMUTS = ['45NTSC', '100sRGB', '100DCIP3'];
+    const VALID_WARRANTIES = [12, 24, 36];
+    const CHART_COLORS = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899'];
+
+    function sanitizeToken(text) {
+      // 保留底線 _ 以相容 OmniBook3_16
+      return String(text || '').trim().replace(/[^A-Za-z0-9\-_]+/g, '');
+    }
+
+    function computeNetPrice(listPrice, instantDiscount, verifiedCoupon) {
+      const lp = Math.max(0, Number(listPrice) || 0);
+      const id = Math.max(0, Number(instantDiscount) || 0);
+      const vc = Math.max(0, Number(verifiedCoupon) || 0);
+      return Math.max(0, Math.round(lp - id - vc));
+    }
+
+    function gamutDefaultScore(gamut) {
+      if (gamut === '100DCIP3') return 9.5;
+      if (gamut === '100sRGB') return 8.5;
+      return 5.5;
+    }
+
+    function buildLaptopMetadata(item) {
+      const model = sanitizeToken(item.model_code);
+      const mpn = sanitizeToken(item.mpn || 'UNKNOWN') || 'UNKNOWN';
+      const cpu = sanitizeToken(item.cpu || '');
+      const ram = Number(item.ram_gb) || 0;
+      const ssd = String(item.ssd_tb ?? '').trim();
+      const gamut = sanitizeToken(item.panel_gamut || '');
+      const channel = sanitizeToken(item.channel || '');
+      const isCustom = Boolean(item.is_custom_upgrade);
+      const warranty = Number(item.warranty_months) || 0;
+      const taxIncluded = item.tax_included !== false;
+      const status = String(item.status || 'ACTIVE').trim().toUpperCase();
+      const canCompileCard = item.can_compile_card !== undefined
+        ? Boolean(item.can_compile_card)
+        : (status === 'ACTIVE');
+      const netPrice = item.list_price !== undefined
+        ? computeNetPrice(item.list_price, item.instant_discount || 0, item.verified_coupon || 0)
+        : Math.max(0, Math.round(Number(item.net_price) || 0));
+
+      const fingerprint = `${model}_${mpn}_${cpu}_${ram}G_${ssd}T_${gamut}_${channel}${isCustom ? '_CUSTOM' : ''}`;
+      const compareGroup = `${model}_${cpu}_${ram}G_${ssd}T_${gamut}`;
+
+      const blockReasons = [];
+      if (!VALID_MODELS.includes(model)) blockReasons.push(`INVALID_MODEL:${model || 'EMPTY'}`);
+      if (!VALID_GAMUTS.includes(gamut)) blockReasons.push(`INVALID_GAMUT:${gamut || 'EMPTY'}`);
+      if (!VALID_WARRANTIES.includes(warranty)) blockReasons.push(`INVALID_WARRANTY:${warranty}`);
+      if (!taxIncluded) blockReasons.push('TAX_EXCLUDED');
+      if (isCustom) blockReasons.push('CUSTOM_UPGRADE_EXCLUDED');
+      if (status !== 'ACTIVE') blockReasons.push(`STATUS_${status}`);
+      if (!canCompileCard) blockReasons.push('CAN_COMPILE_FALSE');
+      if (!Number.isFinite(netPrice) || netPrice <= 0) blockReasons.push('INVALID_NET_PRICE');
+
+      const isComparable = !isCustom && taxIncluded && VALID_MODELS.includes(model) && VALID_GAMUTS.includes(gamut) && VALID_WARRANTIES.includes(warranty);
+      const passedGate = blockReasons.length === 0 && isComparable;
+
+      return {
+        model_code: model,
+        mpn,
+        cpu,
+        ram_gb: ram,
+        ssd_tb: Number(ssd) || 0,
+        panel_gamut: gamut,
+        channel,
+        list_price: item.list_price !== undefined ? Number(item.list_price) : netPrice,
+        instant_discount: Number(item.instant_discount) || 0,
+        verified_coupon: Number(item.verified_coupon) || 0,
+        net_price: netPrice,
+        is_custom_upgrade: isCustom,
+        warranty_months: warranty,
+        tax_included: taxIncluded,
+        status,
+        can_compile_card: canCompileCard,
+        url: String(item.url || '').trim(),
+        r5_score: Number.isFinite(Number(item.r5_score)) ? Number(item.r5_score) : gamutDefaultScore(gamut),
+        fingerprint,
+        compare_group: compareGroup,
+        is_comparable: isComparable,
+        passed_gate: passedGate,
+        block_reasons: blockReasons
+      };
+    }
+
+    function createDefaultState() {
+      const flightTemplate = window.ScoringEngine.SCENARIO_TEMPLATES.tw_ca_flight;
+      const laptopTemplate = window.ScoringEngine.SCENARIO_TEMPLATES.laptop_compare;
+
+      const sampleLaptops = [
+        {
+          id: 'lap_1',
+          model_code: '16IMH10',
+          mpn: '83JM001KTW',
+          cpu: 'U5-225H',
+          ram_gb: 16,
+          ssd_tb: 1,
+          panel_gamut: '100sRGB',
+          channel: 'PChome',
+          list_price: 29900,
+          instant_discount: 0,
+          verified_coupon: 0,
+          net_price: 29900,
+          is_custom_upgrade: false,
+          warranty_months: 24,
+          tax_included: true,
+          status: 'ACTIVE',
+          can_compile_card: true,
+          url: 'https://24h.pchome.com.tw/prod/EXAMPLE-16IMH10',
+          r5_score: 8.5
+        },
+        {
+          id: 'lap_2',
+          model_code: '16AKP10',
+          mpn: '83JR000PTW',
+          cpu: 'R7-AI350',
+          ram_gb: 24,
+          ssd_tb: 1,
+          panel_gamut: '100sRGB',
+          channel: 'momo',
+          list_price: 31900,
+          instant_discount: 0,
+          verified_coupon: 0,
+          net_price: 31900,
+          is_custom_upgrade: false,
+          warranty_months: 24,
+          tax_included: true,
+          status: 'ACTIVE',
+          can_compile_card: true,
+          url: 'https://www.momoshop.com.tw/goods/GoodsDetail.jsp?i_code=EXAMPLE16AKP10',
+          r5_score: 8.8
+        },
+        {
+          id: 'lap_3',
+          model_code: 'ThinkBook16G8',
+          mpn: '21SH0012TW',
+          cpu: 'U5-225H',
+          ram_gb: 32,
+          ssd_tb: 1,
+          panel_gamut: '100sRGB',
+          channel: 'Shopee',
+          list_price: 28500,
+          instant_discount: 0,
+          verified_coupon: 0,
+          net_price: 28500,
+          is_custom_upgrade: true,
+          warranty_months: 24,
+          tax_included: true,
+          status: 'ACTIVE',
+          can_compile_card: true,
+          url: 'https://shopee.tw/example-thinkbook16g8-custom',
+          r5_score: 8.5
+        },
+        {
+          id: 'lap_4',
+          model_code: 'OmniBook3_16',
+          mpn: 'B73Z6PA',
+          cpu: 'R5-AI340',
+          ram_gb: 16,
+          ssd_tb: 0.5,
+          panel_gamut: '45NTSC',
+          channel: 'CoolPC',
+          list_price: 23900,
+          instant_discount: 0,
+          verified_coupon: 0,
+          net_price: 23900,
+          is_custom_upgrade: false,
+          warranty_months: 12,
+          tax_included: true,
+          status: 'STALE_LINK',
+          can_compile_card: false,
+          url: 'https://www.coolpc.com.tw/example-omnibook3',
+          r5_score: 5.5
+        }
+      ];
+
+      return {
+        activeScenario: 'tw_ca_flight',
+        lastSavedAt: null,
+        scenarios: {
+          tw_ca_flight: {
+            presetName: '台加機票預設權重',
+            rawWeights: { ...flightTemplate.weights },
+            candidates: [
+              {
+                id: 'flt_1',
+                name: '長榮直飛 TPE–YVR（範例 A）',
+                metrics: { R1: 38500, R2: 11.5, R3: 8.5, R4: 0, R5: 9.0 }
+              },
+              {
+                id: 'flt_2',
+                name: '日航東京轉機 TPE–NRT–YVR（範例 B）',
+                metrics: { R1: 32800, R2: 16.5, R3: 9.0, R4: 1, R5: 7.5 }
+              },
+              {
+                id: 'flt_3',
+                name: '華航直飛 TPE–YVR（範例 C）',
+                metrics: { R1: 36900, R2: 12.0, R3: 8.0, R4: 0, R5: 8.5 }
+              }
+            ]
+          },
+          laptop_compare: {
+            presetName: laptopTemplate.name,
+            rawWeights: { ...laptopTemplate.weights },
+            candidates: sampleLaptops
+          }
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.scenarios || !parsed.scenarios.tw_ca_flight || !parsed.scenarios.laptop_compare) {
+          return createDefaultState();
+        }
+        return parsed;
+      } catch (err) {
+        return createDefaultState();
+      }
+    }
+
+    let state = loadState();
+    let scoreChartInstance = null;
+
+    function formatTime(isoStr) {
+      if (!isoStr) return '已就緒';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '已自動存檔';
+      return `已存檔 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function persistState() {
+      state.lastSavedAt = new Date().toISOString();
+      const statusEl = document.getElementById('saveStatus');
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        statusEl.textContent = formatTime(state.lastSavedAt);
+        statusEl.className = 'text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-medium tabular-nums';
+      } catch (err) {
+        statusEl.textContent = '本機儲存受限（記憶體模式）';
+        statusEl.className = 'text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full font-medium';
+      }
+    }
+
+    function showToast(message, tone) {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-700 text-white',
+        warning: 'bg-amber-600 text-white',
+        error: 'bg-rose-700 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium ${colors[tone] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      window.setTimeout(() => {
+        el.remove();
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getCurrentScenarioData() {
+      return state.scenarios[state.activeScenario];
+    }
+
+    function getCurrentTemplate() {
+      return window.ScoringEngine.SCENARIO_TEMPLATES[state.activeScenario];
+    }
+
+    function computeCurrentEvaluation() {
+      const scKey = state.activeScenario;
+      const scData = getCurrentScenarioData();
+      const template = getCurrentTemplate();
+      let weightMeta;
+      try {
+        weightMeta = window.ScoringEngine.normalizeWeights(scData.rawWeights, WEIGHT_KEYS);
+      } catch (err) {
+        weightMeta = window.ScoringEngine.normalizeWeights(template.weights, WEIGHT_KEYS);
+      }
+
+      if (scKey === 'tw_ca_flight') {
+        const evalRes = window.ScoringEngine.evaluateCandidates(scData.candidates, {
+          criteria: template.criteria,
+          weights: weightMeta.weights
+        });
+        return {
+          weightMeta,
+          eligibleCount: scData.candidates.length,
+          blocked: [],
+          evalRes
+        };
+      }
+
+      // Laptop scenario: enforce whitelist, net price, custom upgrade & STALE_LINK gate
+      const eligibleForEngine = [];
+      const blocked = [];
+      const enrichedMap = {};
+
+      for (const rawItem of scData.candidates) {
+        const meta = buildLaptopMetadata(rawItem);
+        enrichedMap[rawItem.id] = meta;
+        if (meta.passed_gate) {
+          eligibleForEngine.push({
+            id: rawItem.id,
+            name: `${meta.model_code} (${meta.channel} · ${meta.cpu})`,
+            metrics: {
+              R1: meta.net_price,
+              R2: meta.ram_gb,
+              R3: meta.ssd_tb,
+              R4: meta.warranty_months,
+              R5: meta.r5_score
+            }
+          });
+        } else {
+          blocked.push({ id: rawItem.id, ...meta });
+        }
+      }
+
+      const evalRes = window.ScoringEngine.evaluateCandidates(eligibleForEngine, {
+        criteria: template.criteria,
+        weights: weightMeta.weights
+      });
+
+      return {
+        weightMeta,
+        eligibleCount: eligibleForEngine.length,
+        blocked,
+        enrichedMap,
+        evalRes
+      };
+    }
+
+    function renderGuardrailBanner() {
+      const banner = document.getElementById('guardrailBanner');
+      if (state.activeScenario === 'laptop_compare') {
+        banner.className = 'rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 text-indigo-950';
+        banner.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-semibold text-[11px]">筆電 #2 核心閘道啟用</span>
+            <span>白名單僅限：<strong>16IMH10</strong>、<strong>16AKP10</strong>、<strong>ThinkBook16G8</strong>、<strong>OmniBook3_16</strong></span>
+          </div>
+          <div class="text-xs text-indigo-800">
+            淨價嚴格排除 P 幣／紅利回饋 ｜ 客製拆封機與 STALE_LINK 自動阻擋不進入評分池
+          </div>
+        `;
+      } else {
+        banner.className = 'rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 text-slate-700';
+        banner.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white font-semibold text-[11px]">台加機票 R1–R5 模式</span>
+            <span>支援 <strong>r1_r5_default_preset.json</strong> 匯入與自動正規化（尾項吸收浮點誤差，總和嚴格 = 100）。</span>
+          </div>
+          <div class="text-xs text-slate-500">所有修改即時寫入 localStorage，並可匯出 UTF-8 CSV / JSON</div>
+        `;
+      }
+    }
+
+    function renderTabs() {
+      const tabFlight = document.getElementById('tabFlight');
+      const tabLaptop = document.getElementById('tabLaptop');
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+      if (state.activeScenario === 'tw_ca_flight') {
+        tabFlight.className = activeCls;
+        tabFlight.setAttribute('aria-selected', 'true');
+        tabLaptop.className = inactiveCls;
+        tabLaptop.setAttribute('aria-selected', 'false');
+      } else {
+        tabLaptop.className = activeCls;
+        tabLaptop.setAttribute('aria-selected', 'true');
+        tabFlight.className = inactiveCls;
+        tabFlight.setAttribute('aria-selected', 'false');
+      }
+
+      const laptopImportCard = document.getElementById('laptopImportCard');
+      if (state.activeScenario === 'laptop_compare') {
+        laptopImportCard.classList.remove('hidden');
+      } else {
+        laptopImportCard.classList.add('hidden');
+      }
+    }
+
+    function renderWeights(weightMeta) {
+      const container = document.getElementById('weightsContainer');
+      const template = getCurrentTemplate();
+      const scData = getCurrentScenarioData();
+
+      container.innerHTML = WEIGHT_KEYS.map((k, idx) => {
+        const crit = template.criteria[k];
+        const dirBadge = crit.direction === 'min'
+          ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-semibold">↓越低越好</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">↑越高越好</span>';
+        const rawVal = scData.rawWeights[k];
+        const normVal = weightMeta.weights[k];
+        const color = CHART_COLORS[idx % CHART_COLORS.length];
+
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
+                <span class="font-bold text-slate-800">${k}</span>
+                <span class="text-slate-600 truncate" title="${escapeHtml(crit.label)}">${escapeHtml(crit.label)}</span>
+              </div>
+              ${dirBadge}
+            </div>
+            <div class="flex items-center gap-2.5">
+              <input type="range" min="0" max="100" step="1" value="${Math.min(100, Math.max(0, Number(rawVal) || 0))}"
+                data-weight-range="${k}"
+                class="flex-1 accent-indigo-600 cursor-pointer" />
+              <input type="number" min="0" step="0.5" value="${rawVal}"
+                data-weight-input="${k}"
+                class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <span class="w-14 text-right text-xs font-semibold text-indigo-700 tabular-nums">${normVal.toFixed(2)}%</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const normSum = WEIGHT_KEYS.reduce((acc, k) => acc + weightMeta.weights[k], 0);
+      document.getElementById('weightSumBadge').textContent = `總和 = ${normSum.toFixed(2)}%`;
+      document.getElementById('kpiWeightSum').textContent = `${normSum.toFixed(2)}%`;
+      document.getElementById('kpiWeightRaw').textContent = weightMeta.wasNormalized
+        ? `原始輸入總和：${weightMeta.rawTotal}（已自動正規化）`
+        : `原始輸入總和：${weightMeta.rawTotal}（無須縮放）`;
+    }
+
+    function renderCandidates(evalData) {
+      const list = document.getElementById('candidateList');
+      const scKey = state.activeScenario;
+      const scData = getCurrentScenarioData();
+
+      if (scData.candidates.length === 0) {
+        list.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">目前尚無候選方案，請點擊右上角「+ 新增方案」。</div>`;
+        return;
+      }
+
+      if (scKey === 'tw_ca_flight') {
+        list.innerHTML = scData.candidates.map((c) => {
+          const m = c.metrics || {};
+          return `
+            <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70 transition">
+              <div class="min-w-0 flex-1">
+                <div class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(c.name)}</div>
+                <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
+                  <span>R1 票價：<strong>NT$ ${Number(m.R1 || 0).toLocaleString()}</strong></span>
+                  <span>R2 飛時：<strong>${m.R2 ?? '-'}h</strong></span>
+                  <span>R3 彈性：<strong>${m.R3 ?? '-'}/10</strong></span>
+                  <span>R4 轉機：<strong>${m.R4 ?? '-'} 次</strong></span>
+                  <span>R5 時段：<strong>${m.R5 ?? '-'}/10</strong></span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="edit" data-id="${escapeHtml(c.id)}"
+                  class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-white transition">編輯</button>
+                <button type="button" data-action="duplicate" data-id="${escapeHtml(c.id)}"
+                  class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-white transition">複製</button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(c.id)}"
+                  class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 transition">刪除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      // Laptop scenario cards
+      list.innerHTML = scData.candidates.map((raw) => {
+        const meta = evalData.enrichedMap[raw.id];
+        const statusBadge = meta.passed_gate
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">通過先導卡閘道</span>'
+          : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-semibold">已阻擋（${escapeHtml(meta.block_reasons.join(', '))}）</span>`;
+
+        return `
+          <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 ${meta.passed_gate ? 'hover:bg-slate-50/70' : 'bg-rose-50/30'} transition">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm text-slate-900">${escapeHtml(meta.model_code)}</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${escapeHtml(meta.channel || '未填通路')}</span>
+                ${statusBadge}
+              </div>
+              <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
+                <span>實付淨價：<strong class="text-indigo-700">NT$ ${meta.net_price.toLocaleString()}</strong></span>
+                <span>規格：<strong>${escapeHtml(meta.cpu)} / ${meta.ram_gb}G / ${meta.ssd_tb}TB</strong></span>
+                <span>螢幕：<strong>${escapeHtml(meta.panel_gamut)}</strong>（R5: ${meta.r5_score}）</span>
+                <span>保固：<strong>${meta.warranty_months} 個月</strong></span>
+                <span>狀態：<strong>${escapeHtml(meta.status)}</strong></span>
+              </div>
+              <div class="text-[11px] font-mono text-slate-400 truncate" title="${escapeHtml(meta.fingerprint)}">
+                FP: ${escapeHtml(meta.fingerprint)}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="edit" data-id="${escapeHtml(raw.id)}"
+                class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">編輯</button>
+              <button type="button" data-action="duplicate" data-id="${escapeHtml(raw.id)}"
+                class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">複製</button>
+              <button type="button" data-action="delete" data-id="${escapeHtml(raw.id)}"
+                class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 transition">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRankingTable(evalData) {
+      const head = document.getElementById('rankingTableHead');
+      const body = document.getElementById('rankingTableBody');
+      const warningsBox = document.getElementById('engineWarnings');
+      const badge = document.getElementById('rankingBadge');
+      const { ranked, warnings } = evalData.evalRes;
+
+      badge.textContent = `有效排名：${ranked.length} 筆`;
+
+      if (warnings && warnings.length > 0 && ranked.length > 0) {
+        warningsBox.classList.remove('hidden');
+        warningsBox.textContent = `引擎提醒：${warnings.join('；')}`;
+      } else {
+        warningsBox.classList.add('hidden');
+      }
+
+      head.innerHTML = `
+        <th class="py-2.5 px-3">名次</th>
+        <th class="py-2.5 px-3">方案名稱</th>
+        <th class="py-2.5 px-3 text-right">總分</th>
+        <th class="py-2.5 px-3 text-right">與榜首差</th>
+        ${WEIGHT_KEYS.map(k => `<th class="py-2.5 px-3 text-right">${k} 加權</th>`).join('')}
+      `;
+
+      if (ranked.length === 0) {
+        body.innerHTML = `<tr><td colspan="9" class="py-8 px-4 text-center text-sm text-slate-500">目前無符合條件之可評分方案。</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = ranked.map((item) => {
+        const rankChip = item.rank === 1
+          ? '<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white font-bold text-xs">1</span>'
+          : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-semibold text-xs">${item.rank}</span>`;
+
+        const cols = WEIGHT_KEYS.map((k) => {
+          const b = item.breakdown[k];
+          const rawDisplay = b.raw === null ? '缺值' : b.raw.toLocaleString();
+          return `
+            <td class="py-3 px-3 text-right tabular-nums">
+              <div class="font-semibold text-slate-800">${b.weighted.toFixed(2)}</div>
+              <div class="text-[11px] text-slate-400">原值 ${rawDisplay}</div>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="${item.rank === 1 ? 'bg-indigo-50/40' : 'hover:bg-slate-50/70'}">
+            <td class="py-3 px-3">${rankChip}</td>
+            <td class="py-3 px-3 font-semibold text-slate-900">${escapeHtml(item.name)}</td>
+            <td class="py-3 px-3 text-right font-bold text-indigo-700 tabular-nums">${item.totalScore.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right tabular-nums ${item.deltaFromTop === 0 ? 'text-emerald-700 font-semibold' : 'text-slate-500'}">
+              ${item.deltaFromTop === 0 ? '榜首' : item.deltaFromTop.toFixed(2)}
+            </td>
+            ${cols}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderChart(evalData) {
+      const canvas = document.getElementById('scoreChart');
+      const { ranked } = evalData.evalRes;
+      const template = getCurrentTemplate();
+
+      if (scoreChartInstance) {
+        scoreChartInstance.destroy();
+        scoreChartInstance = null;
+      }
+
+      if (typeof window.Chart === 'undefined') return;
+
+      const labels = ranked.map((r) => `#${r.rank} ${r.name}`);
+      const datasets = WEIGHT_KEYS.map((k, idx) => ({
+        label: `${k} ${template.criteria[k].label}`,
+        data: ranked.map((r) => r.breakdown[k].weighted),
+        backgroundColor: CHART_COLORS[idx % CHART_COLORS.length],
+        borderRadius: 4
+      }));
+
+      scoreChartInstance = new window.Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              stacked: true,
+              min: 0,
+              max: 100,
+              grid: { color: '#f1f5f9' },
+              title: { display: true, text: '加權總分（0–100）', font: { size: 11 } }
+            },
+            y: {
+              stacked: true,
+              grid: { display: false }
+            }
+          },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                footer: (items) => {
+                  const sum = items.reduce((acc, it) => acc + (it.parsed.x || 0), 0);
+                  return `總分：${sum.toFixed(2)} / 100`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderBlockedSection(evalData) {
+      const section = document.getElementById('blockedSection');
+      const list = document.getElementById('blockedList');
+      const badge = document.getElementById('blockedCountBadge');
+
+      if (state.activeScenario !== 'laptop_compare') {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      badge.textContent = `${evalData.blocked.length} 筆阻擋`;
+
+      if (evalData.blocked.length === 0) {
+        list.innerHTML = '<div class="p-4 text-xs text-emerald-700">所有候選筆電皆通過白名單、含稅、非客製與 ACTIVE 狀態閘道。</div>';
+        return;
+      }
+
+      list.innerHTML = evalData.blocked.map((b) => `
+        <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="space-y-0.5 min-w-0">
+            <div class="font-bold text-rose-900">
+              ${escapeHtml(b.model_code)} · ${escapeHtml(b.channel || '未填通路')} · NT$ ${b.net_price.toLocaleString()}
+            </div>
+            <div class="font-mono text-[11px] text-rose-700/80 truncate">${escapeHtml(b.fingerprint)}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${b.block_reasons.map(r => `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">${escapeHtml(r)}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderKpis(evalData) {
+      const template = getCurrentTemplate();
+      const scData = getCurrentScenarioData();
+      const top = evalData.evalRes.ranked[0];
+
+      document.getElementById('kpiScenario').textContent = state.activeScenario === 'tw_ca_flight' ? '台加機票 R1–R5' : '筆電 #2 候選機';
+      document.getElementById('kpiPresetName').textContent = `權重：${scData.presetName || template.name}`;
+
+      if (top) {
+        document.getElementById('kpiTopName').textContent = top.name;
+        document.getElementById('kpiTopScore').textContent = `總分 ${top.totalScore.toFixed(2)} / 100`;
+      } else {
+        document.getElementById('kpiTopName').textContent = '無有效方案';
+        document.getElementById('kpiTopScore').textContent = '請新增合規方案';
+      }
+
+      document.getElementById('kpiCounts').textContent = `${evalData.eligibleCount} 筆 ／ ${evalData.blocked.length} 筆`;
+      document.getElementById('kpiCountNote').textContent = state.activeScenario === 'laptop_compare'
+        ? `共 ${scData.candidates.length} 筆筆電（${evalData.blocked.length} 筆遭先導卡閘道攔截）`
+        : `共 ${scData.candidates.length} 筆機票方案全數計分`;
+    }
+
+    function renderAll() {
+      renderTabs();
+      renderGuardrailBanner();
+      const evalData = computeCurrentEvaluation();
+      renderKpis(evalData);
+      renderWeights(evalData.weightMeta);
+      renderCandidates(evalData);
+      renderRankingTable(evalData);
+      renderChart(evalData);
+      renderBlockedSection(evalData);
+      persistState();
+    }
+
+    // --- Modal Logic ---
+    function updateNetPricePreview() {
+      const lp = document.getElementById('lListPrice').value;
+      const id = document.getElementById('lInstantDiscount').value;
+      const vc = document.getElementById('lVerifiedCoupon').value;
+      const net = computeNetPrice(lp, id, vc);
+      document.getElementById('lNetPricePreview').textContent = `NT$ ${net.toLocaleString()}`;
+    }
+
+    function openCandidateModal(candidateId) {
+      const modal = document.getElementById('candidateModal');
+      const errBox = document.getElementById('modalFormError');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+
+      const isLaptop = state.activeScenario === 'laptop_compare';
+      document.getElementById('flightFormFields').classList.toggle('hidden', isLaptop);
+      document.getElementById('laptopFormFields').classList.toggle('hidden', !isLaptop);
+
+      const scData = getCurrentScenarioData();
+      const existing = candidateId ? scData.candidates.find(c => c.id === candidateId) : null;
+      document.getElementById('editCandidateId').value = existing ? existing.id : '';
+      document.getElementById('modalTitle').textContent = existing ? '編輯候選方案' : '新增候選方案';
+
+      if (!isLaptop) {
+        document.getElementById('fName').value = existing ? existing.name : '';
+        document.getElementById('fR1').value = existing ? existing.metrics.R1 : 35000;
+        document.getElementById('fR2').value = existing ? existing.metrics.R2 : 14;
+        document.getElementById('fR3').value = existing ? existing.metrics.R3 : 8;
+        document.getElementById('fR4').value = existing ? existing.metrics.R4 : 0;
+        document.getElementById('fR5').value = existing ? existing.metrics.R5 : 8;
+      } else {
+        const meta = existing ? buildLaptopMetadata(existing) : null;
+        document.getElementById('lModel').value = (meta && VALID_MODELS.includes(meta.model_code)) ? meta.model_code : '16IMH10';
+        document.getElementById('lMpn').value = meta ? meta.mpn : '';
+        document.getElementById('lCpu').value = meta ? meta.cpu : 'U5-225H';
+        document.getElementById('lChannel').value = meta ? meta.channel : 'PChome';
+        document.getElementById('lRam').value = meta ? meta.ram_gb : 16;
+        document.getElementById('lSsd').value = meta ? meta.ssd_tb : 1;
+        document.getElementById('lWarranty').value = meta && VALID_WARRANTIES.includes(meta.warranty_months) ? String(meta.warranty_months) : '24';
+        document.getElementById('lGamut').value = meta && VALID_GAMUTS.includes(meta.panel_gamut) ? meta.panel_gamut : '100sRGB';
+        document.getElementById('lListPrice').value = meta ? meta.list_price : 29900;
+        document.getElementById('lInstantDiscount').value = meta ? meta.instant_discount : 0;
+        document.getElementById('lVerifiedCoupon').value = meta ? meta.verified_coupon : 0;
+        document.getElementById('lR5').value = meta ? meta.r5_score : 8.5;
+        document.getElementById('lStatus').value = meta ? meta.status : 'ACTIVE';
+        document.getElementById('lUrl').value = meta ? meta.url : 'https://24h.pchome.com.tw/prod/NEW-ITEM';
+        document.getElementById('lCustomUpgrade').checked = meta ? meta.is_custom_upgrade : false;
+        document.getElementById('lTaxIncluded').checked = meta ? meta.tax_included : true;
+        updateNetPricePreview();
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeCandidateModal() {
+      document.getElementById('candidateModal').classList.add('hidden');
+    }
+
+    function handleSaveCandidate(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('modalFormError');
+      const editId = document.getElementById('editCandidateId').value;
+      const scData = getCurrentScenarioData();
+
+      if (state.activeScenario === 'tw_ca_flight') {
+        const name = document.getElementById('fName').value.trim();
+        if (!name) {
+          errBox.textContent = '請輸入方案名稱。';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const metrics = {
+          R1: Number(document.getElementById('fR1').value),
+          R2: Number(document.getElementById('fR2').value),
+          R3: Number(document.getElementById('fR3').value),
+          R4: Number(document.getElementById('fR4').value),
+          R5: Number(document.getElementById('fR5').value)
+        };
+        for (const k of WEIGHT_KEYS) {
+          if (!Number.isFinite(metrics[k])) {
+            errBox.textContent = `維度 ${k} 必須為有效數字。`;
+            errBox.classList.remove('hidden');
+            return;
+          }
+        }
+        if (editId) {
+          const target = scData.candidates.find(c => c.id === editId);
+          if (target) {
+            target.name = name;
+            target.metrics = metrics;
+          }
+          showToast(`已更新方案「${name}」`, 'success');
+        } else {
+          scData.candidates.push({
+            id: `flt_${Date.now()}`,
+            name,
+            metrics
+          });
+          showToast(`已新增方案「${name}」`, 'success');
+        }
+      } else {
+        const model = document.getElementById('lModel').value;
+        if (!VALID_MODELS.includes(model)) {
+          errBox.textContent = '機型代碼必須在白名單內（16IMH10 / 16AKP10 / ThinkBook16G8 / OmniBook3_16）。';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const listPrice = Number(document.getElementById('lListPrice').value);
+        const instantDiscount = Number(document.getElementById('lInstantDiscount').value) || 0;
+        const verifiedCoupon = Number(document.getElementById('lVerifiedCoupon').value) || 0;
+        const netPrice = computeNetPrice(listPrice, instantDiscount, verifiedCoupon);
+        const status = document.getElementById('lStatus').value;
+
+        const record = {
+          id: editId || `lap_${Date.now()}`,
+          model_code: model,
+          mpn: document.getElementById('lMpn').value.trim() || 'UNKNOWN',
+          cpu: document.getElementById('lCpu').value.trim() || 'UNKNOWN',
+          channel: document.getElementById('lChannel').value.trim() || 'Direct',
+          ram_gb: Number(document.getElementById('lRam').value) || 16,
+          ssd_tb: Number(document.getElementById('lSsd').value) || 1,
+          warranty_months: Number(document.getElementById('lWarranty').value) || 24,
+          panel_gamut: document.getElementById('lGamut').value,
+          list_price: listPrice,
+          instant_discount: instantDiscount,
+          verified_coupon: verifiedCoupon,
+          net_price: netPrice,
+          r5_score: Number(document.getElementById('lR5').value) || 8.0,
+          status,
+          can_compile_card: status === 'ACTIVE',
+          url: document.getElementById('lUrl').value.trim(),
+          is_custom_upgrade: document.getElementById('lCustomUpgrade').checked,
+          tax_included: document.getElementById('lTaxIncluded').checked
+        };
+
+        if (editId) {
+          const idx = scData.candidates.findIndex(c => c.id === editId);
+          if (idx >= 0) scData.candidates[idx] = record;
+          showToast(`已更新筆電方案「${model}」`, 'success');
+        } else {
+          scData.candidates.push(record);
+          showToast(`已新增筆電方案「${model}」`, 'success');
+        }
+      }
+
+      closeCandidateModal();
+      renderAll();
+    }
+
+    // --- Export Helpers ---
+    function downloadBlob(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function csvCell(val) {
+      const str = String(val ?? '');
+      if (/[",\n\r]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function exportCsv() {
+      const evalData = computeCurrentEvaluation();
+      const scKey = state.activeScenario;
+      const rows = [];
+
+      if (scKey === 'tw_ca_flight') {
+        rows.push([
+          'rank', 'id', 'name', 'totalScore', 'deltaFromTop',
+          'R1_raw', 'R1_norm', 'R1_weight', 'R1_weighted',
+          'R2_raw', 'R2_norm', 'R2_weight', 'R2_weighted',
+          'R3_raw', 'R3_norm', 'R3_weight', 'R3_weighted',
+          'R4_raw', 'R4_norm', 'R4_weight', 'R4_weighted',
+          'R5_raw', 'R5_norm', 'R5_weight', 'R5_weighted'
+        ]);
+        for (const r of evalData.evalRes.ranked) {
+          const line = [r.rank, r.id, r.name, r.totalScore, r.deltaFromTop];
+          for (const k of WEIGHT_KEYS) {
+            const b = r.breakdown[k];
+            line.push(b.raw, b.normalized, b.weight, b.weighted);
+          }
+          rows.push(line);
+        }
+      } else {
+        rows.push([
+          'gate_status', 'rank', 'model_code', 'channel', 'fingerprint', 'net_price',
+          'ram_gb', 'ssd_tb', 'warranty_months', 'panel_gamut', 'status', 'is_custom_upgrade',
+          'totalScore', 'deltaFromTop', 'block_reasons'
+        ]);
+        for (const r of evalData.evalRes.ranked) {
+          const meta = evalData.enrichedMap[r.id];
+          rows.push([
+            'PASSED', r.rank, meta.model_code, meta.channel, meta.fingerprint, meta.net_price,
+            meta.ram_gb, meta.ssd_tb, meta.warranty_months, meta.panel_gamut, meta.status, meta.is_custom_upgrade,
+            r.totalScore, r.deltaFromTop, ''
+          ]);
+        }
+        for (const b of evalData.blocked) {
+          rows.push([
+            'BLOCKED', '', b.model_code, b.channel, b.fingerprint, b.net_price,
+            b.ram_gb, b.ssd_tb, b.warranty_months, b.panel_gamut, b.status, b.is_custom_upgrade,
+            '', '', b.block_reasons.join('; ')
+          ]);
+        }
+      }
+
+      const csvText = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(csvText, `scorer_${scKey}_${stamp}.csv`, 'text/csv;charset=utf-8');
+      showToast('已匯出 UTF-8 CSV 報表', 'success');
+    }
+
+    function exportJson() {
+      const evalData = computeCurrentEvaluation();
+      const scKey = state.activeScenario;
+      const scData = getCurrentScenarioData();
+      const payload = {
+        exported_at: new Date().toISOString(),
+        scenario: scKey,
+        preset_name: scData.presetName,
+        weights_normalized: evalData.weightMeta.weights,
+        weights_sum: Number(WEIGHT_KEYS.reduce((a, k) => a + evalData.weightMeta.weights[k], 0).toFixed(2)),
+        ranked: evalData.evalRes.ranked,
+        blocked: evalData.blocked,
+        raw_candidates: scData.candidates
+      };
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(JSON.stringify(payload, null, 2), `scorer_${scKey}_${stamp}.json`, 'application/json;charset=utf-8');
+      showToast('已匯出完整 JSON 評分快照', 'success');
+    }
+
+    function exportPresetOnlyJson() {
+      const evalData = computeCurrentEvaluation();
+      const scData = getCurrentScenarioData();
+      const preset = {
+        name: scData.presetName || getCurrentTemplate().name,
+        weights: evalData.weightMeta.weights
+      };
+      downloadBlob(JSON.stringify(preset, null, 2), `preset_${state.activeScenario}.json`, 'application/json;charset=utf-8');
+      showToast('已下載標準權重設定檔', 'success');
+    }
+
+    // --- Event Listeners ---
+    document.getElementById('tabFlight').addEventListener('click', () => {
+      state.activeScenario = 'tw_ca_flight';
+      renderAll();
+    });
+
+    document.getElementById('tabLaptop').addEventListener('click', () => {
+      state.activeScenario = 'laptop_compare';
+      renderAll();
+    });
+
+    document.getElementById('weightsContainer').addEventListener('input', (e) => {
+      const rangeKey = e.target.getAttribute('data-weight-range');
+      const inputKey = e.target.getAttribute('data-weight-input');
+      const key = rangeKey || inputKey;
+      if (!key) return;
+      const val = Number(e.target.value);
+      if (!Number.isFinite(val) || val < 0) return;
+      const scData = getCurrentScenarioData();
+      scData.rawWeights[key] = val;
+      renderAll();
+    });
+
+    document.getElementById('btnNormalizeNow').addEventListener('click', () => {
+      const scData = getCurrentScenarioData();
+      try {
+        const res = window.ScoringEngine.normalizeWeights(scData.rawWeights, WEIGHT_KEYS);
+        scData.rawWeights = { ...res.weights };
+        renderAll();
+        showToast('已將目前權重正規化並鎖定總和為 100%', 'success');
+      } catch (err) {
+        showToast(`正規化失敗：${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('presetFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        document.getElementById('presetRawInput').value = await file.text();
+        showToast(`已載入檔案「${file.name}」，請點擊「驗證並套用權重」`, 'info');
+      } catch (err) {
+        showToast(`讀取檔案失敗：${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('btnLoadSamplePreset').addEventListener('click', () => {
+      const template = getCurrentTemplate();
+      const sample = {
+        name: template.name,
+        weights: template.weights
+      };
+      document.getElementById('presetRawInput').value = JSON.stringify(sample, null, 2);
+      document.getElementById('presetFeedback').textContent = '';
+    });
+
+    document.getElementById('btnApplyPreset').addEventListener('click', () => {
+      const feedback = document.getElementById('presetFeedback');
+      try {
+        const rawText = document.getElementById('presetRawInput').value.trim();
+        if (!rawText) throw new Error('請先貼上或匯入 JSON 內容');
+        const parsed = JSON.parse(rawText);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('JSON 根結構必須為物件');
+        }
+        const result = window.ScoringEngine.normalizeWeights(parsed.weights, WEIGHT_KEYS);
+        const scData = getCurrentScenarioData();
+        scData.presetName = String(parsed.name || '已匯入權重檔');
+        scData.rawWeights = { ...result.weights };
+
+        const summary = Object.entries(result.weights).map(([k, v]) => `${k}: ${v}%`).join(' | ');
+        feedback.className = result.wasNormalized ? 'text-xs text-amber-700 font-medium' : 'text-xs text-emerald-700 font-medium';
+        feedback.textContent = result.wasNormalized
+          ? `已套用「${scData.presetName}」（原總和 ${result.rawTotal}，已自動正規化至 100%）→ ${summary}`
+          : `已套用「${scData.presetName}」→ ${summary}`;
+
+        renderAll();
+        showToast(`已套用權重「${scData.presetName}」`, 'success');
+      } catch (err) {
+        feedback.className = 'text-xs text-rose-700 font-medium';
+        feedback.textContent = `匯入失敗：${err.message}`;
+        showToast(`權重匯入失敗：${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('btnExportPresetJson').addEventListener('click', exportPresetOnlyJson);
+
+    document.getElementById('laptopFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      const fb = document.getElementById('laptopImportFeedback');
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const rows = window.ScoringEngine.extractLaptopImportRows(parsed);
+        const mapped = rows.map((item, idx) => ({
+          id: item.id || `imp_${Date.now()}_${idx}`,
+          ...item,
+          ssd_tb: Number(item.ssd_tb) || 0,
+          r5_score: item.r5_score !== undefined ? Number(item.r5_score) : gamutDefaultScore(item.panel_gamut)
+        }));
+        state.scenarios.laptop_compare.candidates = mapped;
+        renderAll();
+        const evalData = computeCurrentEvaluation();
+        fb.className = 'text-xs text-emerald-700 font-medium';
+        fb.textContent = `已匯入 ${mapped.length} 筆（放行 ${evalData.eligibleCount} 筆、閘道阻擋 ${evalData.blocked.length} 筆）。`;
+        showToast(`成功匯入 ${mapped.length} 筆筆電資料`, 'success');
+      } catch (err) {
+        fb.className = 'text-xs text-rose-700 font-medium';
+        fb.textContent = `匯入失敗：${err.message}`;
+        showToast(`筆電清單匯入失敗：${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('candidateList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const id = btn.getAttribute('data-id');
+      const scData = getCurrentScenarioData();
+
+      if (action === 'edit') {
+        openCandidateModal(id);
+      } else if (action === 'duplicate') {
+        const orig = scData.candidates.find(c => c.id === id);
+        if (!orig) return;
+        const copy = JSON.parse(JSON.stringify(orig));
+        copy.id = `${state.activeScenario === 'tw_ca_flight' ? 'flt' : 'lap'}_${Date.now()}`;
+        if (copy.name) copy.name = `${copy.name} (複本)`;
+        if (copy.mpn) copy.mpn = `${copy.mpn}-COPY`;
+        scData.candidates.push(copy);
+        renderAll();
+        showToast('已複製候選方案', 'info');
+      } else if (action === 'delete') {
+        scData.candidates = scData.candidates.filter(c => c.id !== id);
+        renderAll();
+        showToast('已刪除該候選方案', 'warning');
+      }
+    });
+
+    document.getElementById('btnOpenAddModal').addEventListener('click', () => openCandidateModal(null));
+    document.getElementById('btnCloseModal').addEventListener('click', closeCandidateModal);
+    document.getElementById('btnCancelModal').addEventListener('click', closeCandidateModal);
+    document.getElementById('candidateForm').addEventListener('submit', handleSaveCandidate);
+
+    ['lListPrice', 'lInstantDiscount', 'lVerifiedCoupon'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', updateNetPricePreview);
+    });
+
+    document.getElementById('lGamut').addEventListener('change', (e) => {
+      document.getElementById('lR5').value = gamutDefaultScore(e.target.value);
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+    document.getElementById('btnExportJson').addEventListener('click', exportJson);
+
+    document.getElementById('btnResetState').addEventListener('click', () => {
+      document.getElementById('resetModal').classList.remove('hidden');
+    });
+    document.getElementById('btnCancelReset').addEventListener('click', () => {
+      document.getElementById('resetModal').classList.add('hidden');
+    });
+    document.getElementById('btnConfirmReset').addEventListener('click', () => {
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch (err) {
+        // ignore storage errors
+      }
+      state = createDefaultState();
+      document.getElementById('resetModal').classList.add('hidden');
+      document.getElementById('presetFeedback').textContent = '';
+      renderAll();
+      showToast('已重置為 Round 6 預設範本', 'info');
+    });
+
+    // v2.6 zero-click live bundle auto-hydration
+    if (window.__INITIAL_SCORER_BUNDLE__) {
+      try {
+        const liveRows = window.ScoringEngine.extractLaptopImportRows(window.__INITIAL_SCORER_BUNDLE__);
+        state.activeScenario = 'laptop_compare';
+        state.scenarios.laptop_compare.candidates = liveRows.map((item, idx) => ({
+          id: item.id || `live_${idx + 1}`,
+          ...item,
+          ssd_tb: Number(item.ssd_tb) || 0,
+          r5_score: item.r5_score !== undefined ? Number(item.r5_score) : gamutDefaultScore(item.panel_gamut)
+        }));
+      } catch (err) {
+        // fallback to default state
+      }
+    }
+
+    // Initial render
+    renderAll();
+  })();
+  </script>
+</body>
+</html>

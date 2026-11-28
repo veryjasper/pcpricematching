@@ -1,0 +1,7 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+本專案輸出之結構化開放資料集（data.json）與公開查證方法論文件，依姓名標示 4.0 國際授權條款（CC BY 4.0）釋出。
+完整法律條款請參閱官方全文：https://creativecommons.org/licenses/by/4.0/legalcode
+
+您可以自由分享（重製、散布、傳輸）與改作，惟須適當標示來源、提供授權條款連結，並說明是否曾修改內容。
+本授權不包含各原廠或零售通路之商標、商品圖片或行銷文案；本站資料集僅收錄客觀規格文字欄位與公開網址參考。
